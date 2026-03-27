@@ -1,0 +1,9 @@
+Django>=4.2,<5.0
+djangorestframework>=3.14
+django-cors-headers>=4.3
+django-filter>=23.5
+Pillow>=10.2
+python-decouple>=3.8
+channels>=4.0
+daphne>=4.0
+python-dateutil>=2.8
