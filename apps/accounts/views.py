@@ -9,6 +9,7 @@ from django.core.mail import send_mail
 from django.conf import settings
 from .models import UserProfile, EmailVerification
 from .serializers import UserDetailSerializer, UserRegistrationSerializer, UserProfileSerializer
+from .services import RegistrationService, EmailService
 
 
 class UserViewSet(viewsets.ModelViewSet):
@@ -24,64 +25,29 @@ class UserViewSet(viewsets.ModelViewSet):
         if serializer.is_valid():
             user = serializer.save()
             
-            # Send verification email
-            verification = EmailVerification.objects.get(user=user)
-            verification_link = f"http://localhost:3000/verify-email/{verification.token}/"
-            
-            subject = "Verify your Proofie account"
-            message = f"""
-Hi {user.first_name or user.username},
-
-Welcome to Proofie! Please verify your email address to activate your account.
-
-Click the link below to verify your email:
-{verification_link}
-
-This link will expire in 24 hours.
-
-If you didn't create this account, please ignore this email.
-
-Thanks,
-The Proofie Team
-            """
-            
-            try:
-                print(f"=== SENDING EMAIL ===")
-                print(f"To: {user.email}")
-                print(f"From: {settings.DEFAULT_FROM_EMAIL}")
-                print(f"Backend: {settings.EMAIL_BACKEND}")
-                print(f"Host: {settings.EMAIL_HOST}")
-                print(f"Port: {settings.EMAIL_PORT}")
-                print(f"User: {settings.EMAIL_HOST_USER}")
-                
-                result = send_mail(
-                    subject,
-                    message,
-                    settings.DEFAULT_FROM_EMAIL,
-                    [user.email],
-                    fail_silently=False,
-                )
-                
-                print(f"✅ Email sent successfully! Result: {result}")
-                print(f"=== EMAIL SENT ===")
-                
-            except Exception as e:
-                # Log error but don't fail registration
-                print(f"❌ FAILED to send verification email: {e}")
-                print(f"❌ Error type: {type(e).__name__}")
-                print(f"❌ Email backend: {settings.EMAIL_BACKEND}")
-                print(f"❌ SMTP Host: {settings.EMAIL_HOST}")
-                print(f"❌ SMTP User: {settings.EMAIL_HOST_USER}")
-                print(f"=== EMAIL FAILED ===")
+            # Complete registration using the service
+            registration_result = RegistrationService.complete_registration(user)
             
             return Response(
                 {
                     'user': UserDetailSerializer(user).data,
-                    'message': 'Registration successful! Please check your email for verification link.'
+                    'message': registration_result['message'],
+                    'email_sent': registration_result.get('email_sent', False),
+                    'verified': registration_result.get('verified', False)
                 },
                 status=status.HTTP_201_CREATED
             )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=False, methods=['post'], permission_classes=[permissions.IsAdminUser])
+    def test_email(self, request):
+        """Test email configuration (admin only)"""
+        result = EmailService.test_email_configuration()
+        
+        if result['success']:
+            return Response(result, status=status.HTTP_200_OK)
+        else:
+            return Response(result, status=status.HTTP_400_BAD_REQUEST)
 
     @action(detail=False, methods=['get'])
     def me(self, request):
@@ -202,32 +168,16 @@ class EmailVerificationView(views.APIView):
     permission_classes = [permissions.AllowAny]
     
     def get(self, request, token):
-        try:
-            verification = EmailVerification.objects.get(token=token)
-            
-            if verification.is_verified:
-                return Response(
-                    {'message': 'Email already verified'},
-                    status=status.HTTP_200_OK
-                )
-            
-            if verification.is_expired():
-                return Response(
-                    {'error': 'Verification link has expired'},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-            
-            # Mark email as verified
-            verification.is_verified = True
-            verification.save()
-            
+        # Use the service to verify email
+        verification_result = RegistrationService.verify_email(token)
+        
+        if verification_result['success']:
             return Response(
-                {'message': 'Email verified successfully! You can now login.'},
+                {'message': verification_result['message']},
                 status=status.HTTP_200_OK
             )
-            
-        except EmailVerification.DoesNotExist:
+        else:
             return Response(
-                {'error': 'Invalid verification link'},
+                {'error': verification_result['message']},
                 status=status.HTTP_400_BAD_REQUEST
             )
