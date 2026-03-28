@@ -75,6 +75,18 @@ class ProjectViewSet(viewsets.ModelViewSet):
         return Response(serializer.data, status=status_code)
 
     @action(detail=False, methods=['get'])
+    def list_users(self, request):
+        users = User.objects.all().order_by('username')
+        user_list = []
+        for user in users:
+            user_list.append({
+                'username': user.username,
+                'full_name': f"{user.first_name} {user.last_name}".strip() or user.username,
+                'email': user.email
+            })
+        return Response({'users': user_list})
+
+    @action(detail=False, methods=['get'])
     def check_username(self, request):
         username = request.GET.get('username', '').strip()
         
@@ -101,7 +113,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         else:
             return Response({
                 'exists': False,
-                'message': f'User "{username}" not found'
+                'message': 'Username not found'
             })
 
     @action(detail=True, methods=['delete'])

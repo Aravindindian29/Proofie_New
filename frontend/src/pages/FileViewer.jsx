@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, MessageSquare, X, Send } from 'lucide-react'
+import { ArrowLeft, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
 
@@ -306,35 +306,47 @@ function FileViewer() {
         display: 'flex', 
         alignItems: 'center', 
         justifyContent: 'space-between',
-        padding: '16px 24px',
+        padding: '8px 16px',
         background: 'rgba(255,255,255,0.05)',
         borderBottom: '1px solid rgba(255,255,255,0.1)'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <button
-            onClick={() => navigate(-1)}
+            onClick={() => {
+              // Try to go back in history, but if that fails, close the window
+              if (window.history.length > 1) {
+                navigate(-1)
+              } else {
+                // Try to close the window
+                window.close()
+                // If closing doesn't work (browser restriction), navigate to projects
+                setTimeout(() => {
+                  window.location.href = '/projects'
+                }, 100)
+              }
+            }}
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
-              padding: '8px 16px',
+              gap: 6,
+              padding: '6px 12px',
               background: 'rgba(255,255,255,0.1)',
               border: '1px solid rgba(255,255,255,0.2)',
-              borderRadius: 8,
+              borderRadius: 6,
               color: '#fff',
               cursor: 'pointer',
-              textDecoration: 'none'
+              textDecoration: 'none',
+              fontSize: '0.85rem'
             }}
           >
-            <ArrowLeft size={16} />
-            Back
+            <ArrowLeft size={14} />
           </button>
           <div>
-            <h1 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#fff', margin: 0 }}>
+            <h1 style={{ fontSize: '1rem', fontWeight: 600, color: '#fff', margin: 0 }}>
               {asset.name}
             </h1>
-            <p style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.6)', margin: 0 }}>
-              {asset.file_type.toUpperCase()} • File Viewer
+            <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.6)', margin: 0 }}>
+              {asset.file_type.toUpperCase()}
             </p>
           </div>
         </div>

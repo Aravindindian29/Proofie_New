@@ -31,6 +31,8 @@ function ProjectDetail() {
   const [memberData, setMemberData] = useState({ username: '', role: 'viewer' })
   const [usernameValidation, setUsernameValidation] = useState({ isValid: false, message: '', checking: false })
   const [debouncedUsername, setDebouncedUsername] = useState('')
+  const [availableUsers, setAvailableUsers] = useState([])
+  const [usersLoading, setUsersLoading] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [createdAssetId, setCreatedAssetId] = useState(null)
   const [isUploading, setIsUploading] = useState(false)
@@ -61,6 +63,26 @@ function ProjectDetail() {
       setUsernameValidation({ isValid: false, message: '', checking: false })
     }
   }, [debouncedUsername])
+
+  // Fetch available users when modal opens
+  useEffect(() => {
+    if (showMemberModal) {
+      fetchAvailableUsers()
+    }
+  }, [showMemberModal])
+
+  const fetchAvailableUsers = async () => {
+    setUsersLoading(true)
+    try {
+      const response = await api.get('/versioning/projects/list_users/')
+      setAvailableUsers(response.data.users)
+    } catch (error) {
+      console.error('Error fetching users:', error)
+      toast.error('Failed to fetch users')
+    } finally {
+      setUsersLoading(false)
+    }
+  }
 
   const fetchProjectData = async () => {
     try {
@@ -198,9 +220,9 @@ function ProjectDetail() {
   const handleAddMember = async (e) => {
     e.preventDefault()
     
-    // Check if username is valid before submitting
-    if (!usernameValidation.isValid) {
-      toast.error('Please enter a valid username')
+    // No validation needed since dropdown only contains valid users
+    if (!memberData.username) {
+      toast.error('Please select a user')
       return
     }
     
@@ -325,13 +347,13 @@ function ProjectDetail() {
 
   const handleAssetClick = (asset, e) => {
     e.preventDefault()
-    // Navigate to the FileViewer in the same tab for now
+    // Open the FileViewer in a new tab while keeping Proofie website open
     const fileUrl = `/files/${asset.id}`
     console.log('Asset ID:', asset.id)
     console.log('Asset ID type:', typeof asset.id)
     console.log('Asset ID length:', asset.id.length)
-    console.log('Navigating to FileViewer URL:', fileUrl)
-    window.location.href = fileUrl
+    console.log('Opening FileViewer URL in new tab:', fileUrl)
+    window.open(fileUrl, '_blank')
   }
 
   const fetchComments = async (assetId) => {
@@ -700,41 +722,64 @@ function ProjectDetail() {
             </div>
             <form onSubmit={handleAddMember} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div><ModalLabel>Username</ModalLabel>
-                <input 
-                  type="text" 
+                <select 
                   value={memberData.username}
-                  onChange={(e) => setMemberData({ ...memberData, username: e.target.value })}
-                  className="input-field" 
-                  placeholder="Enter username" 
-                  required
-                  style={{
-                    borderColor: usernameValidation.isValid ? '#30D158' : usernameValidation.message ? '#FF375F' : undefined,
-                    boxShadow: usernameValidation.isValid ? '0 0 0 2px rgba(48, 209, 88, 0.2)' : usernameValidation.message ? '0 0 0 2px rgba(255, 55, 95, 0.2)' : undefined
+                  onChange={(e) => {
+                    const selectedUsername = e.target.value
+                    setMemberData({ ...memberData, username: selectedUsername })
+                    setUsernameValidation({ 
+                      isValid: selectedUsername !== '', 
+                      message: '', 
+                      checking: false 
+                    })
                   }}
-                />
-                {usernameValidation.checking && (
+                  className="input-field" 
+                  required
+                  disabled={usersLoading}
+                  style={{
+                    borderColor: memberData.username ? '#30D158' : undefined,
+                    boxShadow: memberData.username ? '0 0 0 2px rgba(48, 209, 88, 0.2)' : undefined,
+                    opacity: usersLoading ? 0.6 : 1,
+                    cursor: usersLoading ? 'not-allowed' : 'pointer',
+                    appearance: 'none',
+                    backgroundImage: 'url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'rgba(255,255,255,0.7)\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3e%3cpolyline points=\'6,9 12,15 18,9\'%3e%3c/polyline%3e%3c/svg%3e")',
+                    backgroundRepeat: 'no-repeat',
+                    backgroundPosition: 'right 12px center',
+                    backgroundSize: '16px',
+                    paddingRight: '40px'
+                  }}
+                >
+                  <option value="" disabled>Select User</option>
+                  {availableUsers.map(user => (
+                    <option key={user.username} value={user.username}>
+                      {user.username}
+                    </option>
+                  ))}
+                </select>
+                {usersLoading && (
                   <div style={{ fontSize: '0.8rem', color: '#0A84FF', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <div style={{ width: '12px', height: '12px', border: '2px solid #0A84FF', borderTop: '2px solid transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
-                    Checking username...
+                    Loading users...
                   </div>
                 )}
-                {usernameValidation.message && !usernameValidation.checking && !usernameValidation.isValid && (
-                  <div style={{ 
-                    fontSize: '0.8rem', 
-                    color: '#FF375F', 
-                    marginTop: '4px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px'
-                  }}>
-                    ⚠ {usernameValidation.message}
+                {!usersLoading && availableUsers.length === 0 && (
+                  <div style={{ fontSize: '0.8rem', color: '#FF375F', marginTop: '4px' }}>
+                    No users available
                   </div>
                 )}
               </div>
               <div><ModalLabel>Role</ModalLabel>
                 <select value={memberData.role}
                   onChange={(e) => setMemberData({ ...memberData, role: e.target.value })}
-                  className="input-field">
+                  className="input-field"
+                  style={{
+                    appearance: 'none',
+                    backgroundImage: 'url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'rgba(255,255,255,0.7)\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3e%3cpolyline points=\'6,9 12,15 18,9\'%3e%3c/polyline%3e%3c/svg%3e")',
+                    backgroundRepeat: 'no-repeat',
+                    backgroundPosition: 'right 12px center',
+                    backgroundSize: '16px',
+                    paddingRight: '40px'
+                  }}>
                   <option value="viewer">Viewer</option>
                   <option value="reviewer">Reviewer</option>
                   <option value="admin">Admin</option>
@@ -743,14 +788,14 @@ function ProjectDetail() {
                 <button 
                   type="submit" 
                   className="btn-primary"
-                  disabled={!usernameValidation.isValid || usernameValidation.checking}
+                  disabled={!memberData.username || usersLoading}
                   style={{ 
                     flex: 1, 
                     justifyContent: 'center', 
                     borderRadius: 14, 
                     padding: '13px',
-                    opacity: (!usernameValidation.isValid || usernameValidation.checking) ? 0.6 : 1,
-                    cursor: (!usernameValidation.isValid || usernameValidation.checking) ? 'not-allowed' : 'pointer'
+                    opacity: (!memberData.username || usersLoading) ? 0.6 : 1,
+                    cursor: (!memberData.username || usersLoading) ? 'not-allowed' : 'pointer'
                   }}
                 >
                   Add Member
