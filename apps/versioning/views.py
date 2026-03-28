@@ -24,7 +24,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         user = self.request.user
         return Project.objects.filter(
             Q(owner=user) | Q(members__user=user)
-        ).distinct()
+        ).distinct().prefetch_related('members')
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
@@ -36,6 +36,24 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
             
             self.perform_create(serializer)
+            
+            # Handle reviewers - create ProjectMember entries
+            reviewers = request.data.get('reviewers', [])
+            project = serializer.instance
+            for user_id in reviewers:
+                try:
+                    user = User.objects.get(id=user_id)
+                    ProjectMember.objects.get_or_create(
+                        project=project,
+                        user=user,
+                        defaults={'role': 'reviewer'}
+                    )
+                except User.DoesNotExist:
+                    pass  # Skip if user doesn't exist
+            
+            # Refresh serializer to include updated member data
+            serializer = self.get_serializer(project)
+            
             headers = self.get_success_headers(serializer.data)
             return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
         except Exception as e:

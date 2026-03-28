@@ -68,6 +68,27 @@ function Projects() {
         <CrushLoader text="Loading proofs..." />
       ) : projects.length > 0 ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 20 }}>
+          {/* Create New Proof Card - First in grid */}
+          <div
+            onClick={openModal}
+            className="glass-card"
+            style={{ 
+              padding: '24px', 
+              display: 'flex', 
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              border: '1px solid rgba(10, 132, 255, 0.2)',
+              background: 'rgba(10, 132, 255, 0.05)',
+              minHeight: '200px',
+              gap: 12
+            }}>
+            <Plus size={28} color="#0A84FF" strokeWidth={2.5} />
+            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)', textAlign: 'center' }}>
+              Click here to start a new proof
+            </span>
+          </div>
           {projects.map((project, i) => (
             <div
               key={project.id}
@@ -92,16 +113,16 @@ function Projects() {
                 {project.name}
               </h3>
               <p style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.4)', marginBottom: 18, lineHeight: 1.5 }}>
-                {project.description || 'No description provided'}
+                {project.description}
               </p>
               <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 5,
-                  fontSize: '0.78rem', color: 'rgba(255,255,255,0.38)' }}>
-                  <Users size={13} /> {project.member_count || 0} members
+                  fontSize: '0.78rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>
+                  <Users size={13} strokeWidth={2.5} /> {project.reviewers?.length || project.reviewer_count || project.member_count || 0} members
                 </span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 5,
-                  fontSize: '0.78rem', color: 'rgba(255,255,255,0.38)' }}>
-                  <Calendar size={13} />
+                  fontSize: '0.78rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>
+                  <Calendar size={13} strokeWidth={2.5} />
                   {new Date(project.created_at).toLocaleDateString()}
                 </span>
               </div>

@@ -213,42 +213,7 @@ function ProjectDetailsTray({ isOpen, onClose, project }) {
           </div>
         </div>
 
-        {/* Content - Just Title */}
-        <div style={{ 
-          padding: '40px 24px', 
-          flex: 1, 
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center'
-        }}>
-          <div style={{ textAlign: 'center' }}>
-            <h1 style={{ 
-              color: '#fff', 
-              fontSize: '2rem', 
-              fontWeight: 800, 
-              margin: '0 0 16px 0',
-              lineHeight: 1.2
-            }}>
-              {project?.name || 'Untitled Project'}
-            </h1>
-            <p style={{ 
-              color: 'rgba(255, 255, 255, 0.5)', 
-              fontSize: '1rem', 
-              margin: '0 0 24px 0'
-            }}>
-              Project Title
-            </p>
-          </div>
-          
-          {/* Divider Line */}
-          <div style={{
-            width: '100%',
-            height: '1px',
-            background: 'rgba(255, 255, 255, 0.2)',
-            margin: '0 auto'
-          }} />
-        </div>
+        {/* Content removed */}
       </div>
     </>
   )

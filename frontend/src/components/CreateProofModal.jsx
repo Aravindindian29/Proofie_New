@@ -516,13 +516,13 @@ function CreateProofModal({ isOpen, onClose, onSuccess }) {
                     padding: '16px', 
                     background: 'rgba(255,255,255,0.03)'
                   }}>
-                    {/* Stage 1 Bordered Container */}
+                    {/* Stage 1 Bordered Container - Blue Tint */}
                     <div style={{
-                      border: '1px solid rgba(255,255,255,0.1)',
+                      border: '1px solid rgba(10, 132, 255, 0.2)',
                       borderRadius: 8,
                       padding: '16px',
                       marginBottom: 16,
-                      background: 'rgba(255,255,255,0.02)'
+                      background: 'rgba(10, 132, 255, 0.05)'
                     }}>
                       {/* Header Labels */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
@@ -639,21 +639,35 @@ function CreateProofModal({ isOpen, onClose, onSuccess }) {
                         )}
                       </div>
 
-                      {/* Status Text - Below Username Field */}
-                      <p style={{ 
-                        fontSize: '0.75rem', 
-                        fontWeight: 600,
-                        color: 'rgba(255,255,255,0.5)', 
-                        marginBottom: 12 
+                      {/* Selected Reviewers Section - Gray Tint */}
+                      <div style={{
+                        border: '1px solid rgba(255,255,255,0.15)',
+                        borderRadius: 8,
+                        padding: '12px',
+                        background: 'rgba(255,255,255,0.04)'
                       }}>
-                        {selectedReviewers.length > 0 
-                          ? `${selectedReviewers.length} reviewer${selectedReviewers.length > 1 ? 's' : ''} selected` 
-                          : 'No reviewers selected'}
-                      </p>
+                        {/* Status Text */}
+                        <p style={{ 
+                          fontSize: '0.75rem', 
+                          fontWeight: 600,
+                          color: 'rgba(255,255,255,0.5)', 
+                          marginBottom: 12 
+                        }}>
+                          {selectedReviewers.length > 0 
+                            ? `${selectedReviewers.length} reviewer${selectedReviewers.length > 1 ? 's' : ''} selected` 
+                            : 'No reviewers selected'}
+                        </p>
 
-                      {/* Selected Reviewers - Inside S1 Container */}
-                      {selectedReviewers.length > 0 && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+                        {/* Selected Reviewers List */}
+                        {selectedReviewers.length > 0 && (
+                          <div style={{ 
+                            display: 'flex', 
+                            flexDirection: 'column', 
+                            gap: 8,
+                            maxHeight: '120px',
+                            overflowY: 'auto',
+                            paddingRight: '8px'
+                          }}>
                           {selectedReviewers.map((reviewer, index) => (
                             <div key={reviewer.id} style={{
                               display: 'flex',
@@ -706,8 +720,9 @@ function CreateProofModal({ isOpen, onClose, onSuccess }) {
                               </button>
                             </div>
                           ))}
-                        </div>
-                      )}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 )}
