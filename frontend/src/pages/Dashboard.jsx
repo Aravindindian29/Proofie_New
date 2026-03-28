@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react'
 import CrushLoader from '../components/CrushLoader'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { FolderOpen, FileText, CheckCircle, Clock, ArrowRight, Plus } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
 import { useAuthStore } from '../stores/authStore'
 import ProjectDetailsTray from '../components/ProjectDetailsTray'
+import CreateProofModal from '../components/CreateProofModal'
 
 const statCards = [
-  { key: 'projects',        label: 'Projects',          icon: FolderOpen,   gradient: 'linear-gradient(135deg,#0A84FF,#5E5CE6)', glow: 'rgba(10,132,255,0.35)' },
+  { key: 'projects',        label: 'Proofs',          icon: FolderOpen,   gradient: 'linear-gradient(135deg,#0A84FF,#5E5CE6)', glow: 'rgba(10,132,255,0.35)' },
   { key: 'assets',          label: 'Assets',            icon: FileText,     gradient: 'linear-gradient(135deg,#5E5CE6,#FF375F)', glow: 'rgba(94,92,230,0.35)' },
   { key: 'reviewCycles',    label: 'Review Cycles',     icon: CheckCircle,  gradient: 'linear-gradient(135deg,#30D158,#0A84FF)', glow: 'rgba(48,209,88,0.35)' },
   { key: 'pendingApprovals',label: 'Pending Approvals', icon: Clock,        gradient: 'linear-gradient(135deg,#FF9F0A,#FF375F)', glow: 'rgba(255,159,10,0.35)' },
@@ -16,13 +17,18 @@ const statCards = [
 
 function Dashboard() {
   const { user } = useAuthStore()
+  const navigate = useNavigate()
   const [stats, setStats] = useState({ projects: 0, assets: 0, reviewCycles: 0, pendingApprovals: 0 })
   const [recentProjects, setRecentProjects] = useState([])
   const [loading, setLoading] = useState(true)
   const [selectedProject, setSelectedProject] = useState(null)
   const [isTrayOpen, setIsTrayOpen] = useState(false)
+  const [showModal, setShowModal] = useState(false)
 
-  useEffect(() => { fetchDashboardData() }, [])
+  const handleCreateSuccess = (newProject) => {
+    setRecentProjects([newProject, ...recentProjects])
+    setStats(prev => ({ ...prev, projects: prev.projects + 1 }))
+  }
 
   const handleProjectClick = (project) => {
     setSelectedProject(project)
@@ -31,7 +37,7 @@ function Dashboard() {
 
   const closeTray = () => {
     setIsTrayOpen(false)
-    setTimeout(() => setSelectedProject(null), 300) // Clear after animation
+    setTimeout(() => setSelectedProject(null), 300)
   }
 
   const fetchDashboardData = async () => {
@@ -43,12 +49,17 @@ function Dashboard() {
     } catch (error) {
       console.error('Failed to fetch dashboard data:', error)
       toast.error('Failed to fetch dashboard data')
-      // Set empty data to prevent loading issues
       setRecentProjects([])
       setStats(prev => ({ ...prev, projects: 0 }))
     } finally {
       setLoading(false)
     }
+  }
+
+  useEffect(() => { fetchDashboardData() }, [])
+
+  const openModal = () => {
+    setShowModal(true)
   }
 
   return (
@@ -119,13 +130,15 @@ function Dashboard() {
       {/* Recent Projects */}
       <div className="glass-card-static" style={{ padding: '28px 28px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-          <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#fff' }}>Recent Projects</h2>
-          <Link to="/projects" style={{
-            display: 'flex', alignItems: 'center', gap: 6,
-            color: '#0A84FF', textDecoration: 'none', fontSize: '0.85rem', fontWeight: 600,
-          }}>
-            View all <ArrowRight size={14} />
-          </Link>
+          <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#fff' }}>Recent Proofs</h2>
+          {recentProjects.length > 0 && (
+            <Link to="/projects" style={{
+              display: 'flex', alignItems: 'center', gap: 6,
+              color: '#0A84FF', textDecoration: 'none', fontSize: '0.85rem', fontWeight: 600,
+            }}>
+              View all <ArrowRight size={14} />
+            </Link>
+          )}
         </div>
 
         {loading ? (
@@ -228,7 +241,10 @@ function Dashboard() {
         ) : (
           <div style={{ textAlign: 'center', padding: '40px 0' }}>
             <FolderOpen size={40} color="rgba(255,255,255,0.15)" style={{ margin: '0 auto 14px', display: 'block' }} />
-            <p style={{ color: 'rgba(255,255,255,0.35)', marginBottom: 18 }}>No projects yet</p>
+            <p style={{ color: 'rgba(255,255,255,0.35)', marginBottom: 18 }}>No Proofs Yet</p>
+            <button onClick={openModal} className="btn-primary" style={{ borderRadius: 14 }}>
+              Create New Proof
+            </button>
           </div>
         )}
       </div>
@@ -238,6 +254,12 @@ function Dashboard() {
         isOpen={isTrayOpen} 
         onClose={closeTray} 
         project={selectedProject} 
+      />
+
+      <CreateProofModal
+        isOpen={showModal}
+        onClose={() => setShowModal(false)}
+        onSuccess={handleCreateSuccess}
       />
     </div>
   )

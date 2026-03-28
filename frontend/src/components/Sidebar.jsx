@@ -4,7 +4,7 @@ import { LayoutDashboard, FolderOpen, GitBranch, Bell, User, Settings, Menu, Che
 
 const navItems = [
   { to: '/', icon: LayoutDashboard, label: 'Dashboard',     color: '#0A84FF' },
-  { to: '/projects', icon: FolderOpen,    label: 'Projects',     color: '#5E5CE6' },
+  { to: '/projects', icon: FolderOpen,    label: 'Proofs',     color: '#5E5CE6' },
   { to: '/workflows', icon: GitBranch,    label: 'Workflows',    color: '#30D158' },
   { to: '/notifications', icon: Bell,     label: 'Notifications',color: '#FF9F0A' },
   { to: '/profile', icon: User,           label: 'Profile',      color: '#8E44AD' },
