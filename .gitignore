@@ -37,7 +37,11 @@ venv.bak/
 db.sqlite3
 db.sqlite3-journal
 
+# Media files (uploaded content) - but keep folder structure
 media/
+!media/thumbnails/
+!media/thumbnails/.gitkeep
+
 staticfiles/
 
 .vscode/
