@@ -336,34 +336,45 @@ class CreativeAssetViewSet(viewsets.ModelViewSet):
             
             headers = self.get_success_headers(serializer.data)
             
-            # Return the project data with thumbnail_url
+            # Return the asset data with current_version properly populated
+            # Re-fetch asset with fresh data to ensure current_version is included
+            from django.db import transaction
+            transaction.commit()
+            
+            fresh_asset = CreativeAsset.objects.prefetch_related(
+                'versions',
+                'project',
+                'project__members'
+            ).get(pk=asset.pk)
+            
+            # Serialize with request context to get proper file_url
+            asset_serializer = CreativeAssetSerializer(
+                fresh_asset,
+                context={'request': request}
+            )
+            response_data = asset_serializer.data
+            
+            # Also include project data if available (for backward compatibility)
             if asset.project:
                 from .serializers import ProjectSerializer
-                from django.db import transaction
-                
-                # Force commit to ensure thumbnail is saved
-                transaction.commit()
-                
-                # Re-fetch project with fresh data from database
-                from .models import Project
                 fresh_project = Project.objects.prefetch_related(
                     'assets', 
                     'assets__versions'
                 ).get(pk=asset.project.pk)
-                
                 project_serializer = ProjectSerializer(
                     fresh_project, 
                     context={'request': request}
                 )
-                response_data = project_serializer.data
-                print(f"Returning project with thumbnail_url: {response_data.get('thumbnail_url')}")
-                return Response(
-                    response_data, 
-                    status=status.HTTP_201_CREATED, 
-                    headers=headers
-                )
+                response_data = {
+                    'asset': asset_serializer.data,
+                    'project': project_serializer.data
+                }
             
-            return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
+            return Response(
+                response_data, 
+                status=status.HTTP_201_CREATED, 
+                headers=headers
+            )
         except Exception as e:
             print(f"CreativeAsset creation error: {str(e)}")
             import traceback

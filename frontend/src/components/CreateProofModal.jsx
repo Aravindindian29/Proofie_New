@@ -127,10 +127,17 @@ function CreateProofModal({ isOpen, onClose, onSuccess }) {
         })
         // DEBUG: Log the response to see what's returned
         console.log('Asset creation response:', response.data)
-        console.log('Share token in response:', response.data?.share_token)
+        
+        // Handle both new format { asset, project } and old format (project directly)
+        const responseProject = response.data.project || response.data
+        const responseAsset = response.data.asset || null
+        
+        console.log('Share token in response:', responseProject?.share_token)
+        console.log('Asset current_version:', responseAsset?.current_version)
+        
         // The asset creation API returns the project data with share_token
-        if (response.data && response.data.share_token) {
-          projectWithToken = response.data
+        if (responseProject && responseProject.share_token) {
+          projectWithToken = responseProject
           console.log('Captured project with token:', projectWithToken)
         }
       }
