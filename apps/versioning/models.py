@@ -4,6 +4,7 @@ from django.core.validators import FileExtensionValidator
 from django.conf import settings
 import os
 import logging
+import uuid
 
 logger = logging.getLogger(__name__)
 
@@ -43,12 +44,21 @@ class Project(models.Model):
     asset_file_url = models.URLField(max_length=500, blank=True, null=True)
     asset_file_type = models.CharField(max_length=20, blank=True, null=True)
     asset_filename = models.CharField(max_length=255, blank=True, null=True)
+    
+    # Unique share token for URL-based access
+    share_token = models.UUIDField(null=True, blank=True, unique=True, db_index=True)
 
     class Meta:
         ordering = ['-created_at']
 
     def __str__(self):
         return self.name
+    
+    def save(self, *args, **kwargs):
+        # Generate share_token if not set (for new projects)
+        if not self.share_token:
+            self.share_token = uuid.uuid4()
+        super().save(*args, **kwargs)
     
     def update_asset_info(self, file_url=None, file_type=None, filename=None):
         """Update asset information from uploaded file"""
@@ -151,6 +161,7 @@ class FileVersion(models.Model):
         super().save(*args, **kwargs)
         
         # Generate thumbnail after saving (so file exists on disk)
+        # This is a fallback in case the view doesn't generate it
         if self.file and not self.thumbnail:
             try:
                 from .thumbnail_utils import generate_thumbnail_for_asset
@@ -159,16 +170,10 @@ class FileVersion(models.Model):
                 file_path = self.file.path
                 file_type = self.asset.file_type if self.asset else None
                 
-                logger.info(f"🖼️ THUMBNAIL DEBUG: Starting generation for {file_path}")
-                logger.info(f"🖼️ THUMBNAIL DEBUG: File type = {file_type}")
-                logger.info(f"🖼️ THUMBNAIL DEBUG: File exists = {os.path.exists(file_path)}")
-                
                 if file_type and os.path.exists(file_path):
-                    logger.info(f"🖼️ THUMBNAIL DEBUG: Calling generate_thumbnail_for_asset")
                     thumbnail_content = generate_thumbnail_for_asset(file_path, file_type)
                     
                     if thumbnail_content:
-                        logger.info(f"🖼️ THUMBNAIL DEBUG: Got thumbnail content, size={len(thumbnail_content)}")
                         # Save the generated thumbnail
                         thumb_filename = f"thumb_{os.path.basename(file_path)}.jpg"
                         self.thumbnail.save(
@@ -177,21 +182,16 @@ class FileVersion(models.Model):
                             save=False
                         )
                         thumb_path = self.thumbnail.name
-                        logger.info(f"🖼️ THUMBNAIL DEBUG: Saved thumbnail to {thumb_path}")
                         # Update thumbnail field without triggering full save
                         FileVersion.objects.filter(pk=self.pk).update(
                             thumbnail=thumb_path
                         )
-                        logger.info(f"🖼️ THUMBNAIL DEBUG: Updated database record for pk={self.pk}")
-                    else:
-                        logger.warning(f"🖼️ THUMBNAIL DEBUG: Generation returned None for {file_path}")
-                else:
-                    logger.warning(f"🖼️ THUMBNAIL DEBUG: Skipping - file_type={file_type}, exists={os.path.exists(file_path)}")
                         
             except Exception as e:
-                logger.error(f"🖼️ THUMBNAIL DEBUG ERROR: {e}")
-                import traceback
-                traceback.print_exc()
+                # Log error but don't crash the upload process
+                import logging
+                logger = logging.getLogger(__name__)
+                logger.error(f"Auto thumbnail generation failed: {e}")
 
 
 class VersionComment(models.Model):

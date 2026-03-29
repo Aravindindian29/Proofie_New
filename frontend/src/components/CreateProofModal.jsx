@@ -106,7 +106,7 @@ function CreateProofModal({ isOpen, onClose, onSuccess }) {
       const projectId = project.id
       
       // Step 2: Upload each file as a CreativeAsset
-      let lastAssetResponse = null
+      let projectWithToken = project
       for (const uploadedFile of uploadedFiles) {
         const assetData = new FormData()
         assetData.append('name', uploadedFile.name)
@@ -125,12 +125,19 @@ function CreateProofModal({ isOpen, onClose, onSuccess }) {
         const response = await api.post('/versioning/assets/', assetData, {
           headers: { 'Content-Type': 'multipart/form-data' }
         })
-        lastAssetResponse = response
+        // DEBUG: Log the response to see what's returned
+        console.log('Asset creation response:', response.data)
+        console.log('Share token in response:', response.data?.share_token)
+        // The asset creation API returns the project data with share_token
+        if (response.data && response.data.share_token) {
+          projectWithToken = response.data
+          console.log('Captured project with token:', projectWithToken)
+        }
       }
       
-      // Use the project data from the last asset upload (includes thumbnail_url)
-      const updatedProject = lastAssetResponse?.data || project
-      onSuccess(updatedProject)
+      console.log('Calling onSuccess with project:', projectWithToken)
+      console.log('Project has share_token:', projectWithToken?.share_token)
+      onSuccess(projectWithToken)
       resetFormState()
       onClose()
       toast.success('Proof created with assets')

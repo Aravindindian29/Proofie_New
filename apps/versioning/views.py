@@ -194,6 +194,12 @@ class CreativeAssetViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
     parser_classes = (JSONParser, MultiPartParser, FormParser)
 
+    def get_serializer_context(self):
+        """Pass request context to serializer for building absolute URIs"""
+        context = super().get_serializer_context()
+        context['request'] = self.request
+        return context
+
     def get_queryset(self):
         user = self.request.user
         project_id = self.request.query_params.get('project_id')
@@ -245,11 +251,27 @@ class CreativeAssetViewSet(viewsets.ModelViewSet):
                         elif 'video' in mime_type:
                             file_type = 'video'
                 
+                # Fallback: determine from file extension
+                if not file_type and uploaded_file.name:
+                    import os
+                    ext = os.path.splitext(uploaded_file.name)[1].lower()
+                    if ext == '.pdf':
+                        file_type = 'pdf'
+                    elif ext in ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.svg']:
+                        file_type = 'image'
+                    elif ext in ['.mp4', '.avi', '.mov', '.wmv', '.flv', '.webm', '.mkv']:
+                        file_type = 'video'
+                    print(f"File type from extension: {file_type}")
+                
                 # Update asset file_type
                 asset.file_type = file_type
                 asset.save(update_fields=['file_type'])
                 
-                # Create FileVersion
+                # Refresh asset from DB to ensure file_type is properly loaded
+                asset.refresh_from_db()
+                print(f"Asset file_type after refresh: {asset.file_type}")
+                
+                # Create FileVersion - thumbnail will be generated in save() method
                 version = FileVersion.objects.create(
                     asset=asset,
                     version_number=1,
@@ -260,28 +282,39 @@ class CreativeAssetViewSet(viewsets.ModelViewSet):
                     file_size=uploaded_file.size
                 )
                 
-                # Generate thumbnail synchronously to ensure it's available in response
+                print(f"✅ FileVersion {version.id} created")
+                
+                # IMPORTANT: Re-fetch version to get any thumbnail that was generated
+                version = FileVersion.objects.get(pk=version.pk)
+                print(f"Version after re-fetch - thumbnail: {version.thumbnail}")
+                
+                # If thumbnail still not generated, try explicit generation
                 if not version.thumbnail and version.file:
                     try:
                         from .thumbnail_utils import generate_thumbnail_for_asset
                         import os
                         file_path = version.file.path
-                        if os.path.exists(file_path):
+                        print(f"Attempting explicit thumbnail generation for: {file_path}")
+                        print(f"File exists: {os.path.exists(file_path)}, file_type: {file_type}")
+                        
+                        if os.path.exists(file_path) and file_type:
                             thumbnail_content = generate_thumbnail_for_asset(file_path, file_type)
                             if thumbnail_content:
-                                version.thumbnail.save(
-                                    f"thumb_{os.path.basename(file_path)}.jpg",
-                                    thumbnail_content,
-                                    save=True
-                                )
-                                print(f"✅ Thumbnail generated synchronously for version {version.id}")
+                                thumb_filename = f"thumb_{os.path.basename(file_path)}.jpg"
+                                version.thumbnail.save(thumb_filename, thumbnail_content, save=True)
+                                print(f"✅ Thumbnail saved explicitly: {version.thumbnail.name}")
+                            else:
+                                print(f"⚠️ Thumbnail generation returned None")
                     except Exception as e:
-                        print(f"⚠️ Thumbnail generation failed: {e}")
+                        print(f"⚠️ Explicit thumbnail generation failed: {e}")
+                        import traceback
+                        traceback.print_exc()
                 
                 # Get the project from asset and refresh to get updated thumbnail_url
                 try:
                     proj = asset.project
                     if proj:
+                        # Force project refresh and thumbnail regeneration
                         proj.refresh_from_db()
                         
                         # Build file URL
@@ -294,7 +327,10 @@ class CreativeAssetViewSet(viewsets.ModelViewSet):
                             filename=version.file.name
                         )
                         
-                        print(f"Updated Project {proj.id} with file_url: {file_url}, file_type: {file_type}")
+                        # Refresh again to get updated fields
+                        proj.refresh_from_db()
+                        
+                        print(f"Updated Project {proj.id} - thumbnail_url will be computed in serializer")
                 except Exception as proj_error:
                     print(f"⚠️ Could not update project info: {proj_error}")
             
@@ -303,8 +339,29 @@ class CreativeAssetViewSet(viewsets.ModelViewSet):
             # Return the project data with thumbnail_url
             if asset.project:
                 from .serializers import ProjectSerializer
-                project_serializer = ProjectSerializer(asset.project, context={'request': request})
-                return Response(project_serializer.data, status=status.HTTP_201_CREATED, headers=headers)
+                from django.db import transaction
+                
+                # Force commit to ensure thumbnail is saved
+                transaction.commit()
+                
+                # Re-fetch project with fresh data from database
+                from .models import Project
+                fresh_project = Project.objects.prefetch_related(
+                    'assets', 
+                    'assets__versions'
+                ).get(pk=asset.project.pk)
+                
+                project_serializer = ProjectSerializer(
+                    fresh_project, 
+                    context={'request': request}
+                )
+                response_data = project_serializer.data
+                print(f"Returning project with thumbnail_url: {response_data.get('thumbnail_url')}")
+                return Response(
+                    response_data, 
+                    status=status.HTTP_201_CREATED, 
+                    headers=headers
+                )
             
             return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
         except Exception as e:

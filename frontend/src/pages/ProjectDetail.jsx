@@ -400,7 +400,7 @@ function ProjectDetail() {
     <div style={{ padding: '36px 40px' }}>
       {/* Header */}
       <div className="fade-up" style={{ marginBottom: 36 }}>
-        <Link to="/projects" style={{ display: 'inline-flex', alignItems: 'center', gap: 6,
+        <Link to="/proofs" style={{ display: 'inline-flex', alignItems: 'center', gap: 6,
           color: 'rgba(255,255,255,0.4)', textDecoration: 'none', fontSize: '0.82rem',
           fontWeight: 500, marginBottom: 16 }}>
           <ArrowLeft size={14} /> Projects

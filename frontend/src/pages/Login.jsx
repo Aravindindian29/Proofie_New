@@ -51,7 +51,7 @@ function Login() {
     try {
       await login(username, password)
       showToast('success', 'Login successful!')
-      navigate('/')
+      navigate('/dashboard')
     } catch (error) {
       // Use the custom toast hook to prevent duplicates
       showToast('error', 'Unable to log in. Please check your credentials and verify your email if you haven\'t already.', {

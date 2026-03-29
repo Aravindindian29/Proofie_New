@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import CrushLoader from '../components/CrushLoader'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { FolderOpen, FileText, CheckCircle, Clock, ArrowRight, Plus, Users, Calendar, Hourglass } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
@@ -26,6 +26,7 @@ const statCards = [
 function Dashboard() {
   const { user } = useAuthStore()
   const navigate = useNavigate()
+  const location = useLocation()
   const [stats, setStats] = useState({ projects: 0, assets: 0, reviewCycles: 0, pendingApprovals: 0 })
   const [recentProjects, setRecentProjects] = useState([])
   const [loading, setLoading] = useState(true)
@@ -41,11 +42,17 @@ function Dashboard() {
   const handleProjectClick = (project) => {
     setSelectedProject(project)
     setIsTrayOpen(true)
+    // Navigate to dashboard/proof/:token URL
+    if (project.share_token) {
+      navigate(`/dashboard/proof/${project.share_token}`, { replace: true })
+    }
   }
 
   const closeTray = () => {
     setIsTrayOpen(false)
     setTimeout(() => setSelectedProject(null), 300)
+    // Revert URL back to /dashboard
+    navigate('/dashboard', { replace: true })
   }
 
   const fetchDashboardData = async () => {
@@ -65,6 +72,20 @@ function Dashboard() {
   }
 
   useEffect(() => { fetchDashboardData() }, [])
+
+  // Handle direct navigation to /dashboard/proof/:token
+  useEffect(() => {
+    if (recentProjects.length > 0 && location.pathname.startsWith('/dashboard/proof/')) {
+      const token = location.pathname.split('/dashboard/proof/')[1]
+      if (token) {
+        const project = recentProjects.find(p => p.share_token === token)
+        if (project && !isTrayOpen) {
+          setSelectedProject(project)
+          setIsTrayOpen(true)
+        }
+      }
+    }
+  }, [recentProjects, location.pathname])
 
   const openModal = () => {
     setShowModal(true)
@@ -94,7 +115,7 @@ function Dashboard() {
         {statCards.map(({ key, label, icon: Icon, gradient, glow }, i) => (
           <Link 
             key={key} 
-            to={key === 'projects' ? '/projects' : '#'} 
+            to={key === 'projects' ? '/proofs' : '#'} 
             className="glass-card" 
             style={{
               padding: '24px', 
@@ -140,7 +161,7 @@ function Dashboard() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
           <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#fff' }}>Recent Proofs</h2>
           {recentProjects.length > 0 && (
-            <Link to="/projects" style={{
+            <Link to="/proofs" style={{
               display: 'flex', alignItems: 'center', gap: 6,
               color: '#0A84FF', textDecoration: 'none', fontSize: '0.85rem', fontWeight: 600,
             }}>

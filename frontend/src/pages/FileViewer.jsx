@@ -340,7 +340,7 @@ function FileViewer() {
                 window.close()
                 // If closing doesn't work (browser restriction), navigate to projects
                 setTimeout(() => {
-                  window.location.href = '/projects'
+                  window.location.href = '/proofs'
                 }, 100)
               }
             }}

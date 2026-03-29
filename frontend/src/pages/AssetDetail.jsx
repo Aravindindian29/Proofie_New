@@ -109,7 +109,7 @@ function AssetDetail() {
   return (
     <div style={{ padding: '36px 40px' }}>
       <div className="fade-up" style={{ marginBottom: 36 }}>
-        <Link to={`/projects/${asset?.project}`} style={{
+        <Link to={`/proofs/${asset?.project}`} style={{
           display: 'inline-flex', alignItems: 'center', gap: 6,
           color: 'rgba(255,255,255,0.4)', textDecoration: 'none', fontSize: '0.82rem',
           fontWeight: 500, marginBottom: 16 }}>

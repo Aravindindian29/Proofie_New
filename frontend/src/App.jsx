@@ -93,10 +93,12 @@ function App() {
         
         {token ? (
           <Route element={<Layout />}>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/projects" element={<Projects />} />
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/dashboard/proof/:token" element={<Dashboard />} />
+            <Route path="/proofs" element={<Projects />} />
+            <Route path="/proofs/proof/:token" element={<Projects />} />
             <Route path="/folders" element={<Folders />} />
-            <Route path="/projects/:id" element={<ProjectDetail />} />
+            <Route path="/proofs/:id" element={<ProjectDetail />} />
             <Route path="/assets/:id" element={<AssetDetail />} />
             <Route path="/files/:id" element={<FileViewer />} />
             <Route path="/workflows" element={<Workflows />} />

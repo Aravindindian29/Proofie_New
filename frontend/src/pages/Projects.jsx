@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import CrushLoader from '../components/CrushLoader'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
 import { Plus, FolderOpen, Users, Calendar, Clock, Hourglass } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
@@ -23,6 +23,8 @@ function Projects() {
   const [selectedProject, setSelectedProject] = useState(null)
   const [isTrayOpen, setIsTrayOpen] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
+  const navigate = useNavigate()
+  const location = useLocation()
   const itemsPerPage = 7 // 7 projects + 1 create card = 8 total
 
   const totalPages = Math.ceil(projects.length / itemsPerPage)
@@ -31,6 +33,8 @@ function Projects() {
   const paginatedProjects = projects.slice(startIndex, endIndex)
 
   const handleCreateSuccess = (newProject) => {
+    console.log('handleCreateSuccess called with:', newProject)
+    console.log('New project has share_token:', newProject?.share_token)
     setProjects([newProject, ...projects])
     setCurrentPage(1) // Go to first page to see the new project
     // Refresh projects to get thumbnail URL
@@ -38,13 +42,24 @@ function Projects() {
   }
 
   const handleProjectClick = (project) => {
+    console.log('handleProjectClick called with project:', project)
+    console.log('Project share_token:', project?.share_token)
     setSelectedProject(project)
     setIsTrayOpen(true)
+    // Update URL to include the proof's share token
+    if (project.share_token) {
+      console.log('Navigating to proof URL with token:', project.share_token)
+      navigate(`/proofs/proof/${project.share_token}`, { replace: true })
+    } else {
+      console.warn('No share_token found on project!')
+    }
   }
 
   const closeTray = () => {
     setIsTrayOpen(false)
     setTimeout(() => setSelectedProject(null), 300)
+    // Revert URL back to /proofs
+    navigate('/proofs', { replace: true })
   }
 
   const fetchProjects = async () => {
@@ -62,6 +77,30 @@ function Projects() {
   }
 
   useEffect(() => { fetchProjects() }, [])
+
+  useEffect(() => { 
+    console.log('isTrayOpen changed to:', isTrayOpen)
+  }, [isTrayOpen])
+
+  // Handle direct navigation to /proofs/proof/:token
+  useEffect(() => {
+    console.log('useEffect running - location.pathname:', location.pathname, 'isTrayOpen:', isTrayOpen)
+    if (projects.length > 0 && location.pathname.startsWith('/proofs/proof/')) {
+      const token = location.pathname.split('/proofs/proof/')[1]
+      console.log('Token from URL:', token)
+      if (token) {
+        const project = projects.find(p => p.share_token === token)
+        console.log('Found project:', project, 'isTrayOpen:', isTrayOpen)
+        if (project && !isTrayOpen) {
+          console.log('Opening tray for project:', project.name)
+          setSelectedProject(project)
+          setIsTrayOpen(true)
+        } else if (!project) {
+          console.warn('No project found with token:', token)
+        }
+      }
+    }
+  }, [projects, location.pathname])
 
   const openModal = () => {
     setShowModal(true)
@@ -116,7 +155,7 @@ function Projects() {
               <div style={{
                 width: '100%',
                 height: '160px',
-                background: project.thumbnail_url ? 'transparent' : colors[i % colors.length],
+                backgroundImage: project.thumbnail_url ? 'none' : colors[i % colors.length],
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
                 display: 'flex',
@@ -132,7 +171,7 @@ function Projects() {
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     onError={(e) => {
                       e.target.style.display = 'none'
-                      e.target.parentElement.style.background = colors[i % colors.length]
+                      e.target.parentElement.style.backgroundImage = colors[i % colors.length]
                     }}
                   />
                 ) : project.asset_file_type === 'pdf' ? (
@@ -154,7 +193,7 @@ function Projects() {
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     onError={(e) => {
                       e.target.style.display = 'none'
-                      e.target.parentElement.style.background = colors[i % colors.length]
+                      e.target.parentElement.style.backgroundImage = colors[i % colors.length]
                     }}
                   />
                 ) : project.asset_file_type === 'video' ? (

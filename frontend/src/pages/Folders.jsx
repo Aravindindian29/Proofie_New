@@ -99,7 +99,7 @@ function Folders() {
   }
 
   const navigateToFolder = (folderId) => {
-    navigate(`/projects?folder=${folderId}`)
+    navigate(`/proofs?folder=${folderId}`)
   }
 
   return (

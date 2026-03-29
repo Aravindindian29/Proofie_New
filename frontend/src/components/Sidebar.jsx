@@ -3,8 +3,8 @@ import { NavLink } from 'react-router-dom'
 import { LayoutDashboard, ClipboardList, Folder, GitBranch, Bell, User, Settings, Menu, ChevronLeft } from 'lucide-react'
 
 const mainNavItems = [
-  { to: '/', icon: LayoutDashboard, label: 'Dashboard', color: '#0A84FF' },
-  { to: '/projects', icon: ClipboardList, label: 'Proofs', color: '#FF375F' },
+  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', color: '#0A84FF' },
+  { to: '/proofs', icon: ClipboardList, label: 'Proofs', color: '#FF375F' },
   { to: '/folders', icon: Folder, label: 'Folders', color: '#8E44AD' },
   { to: '/workflows', icon: GitBranch, label: 'Workflows', color: '#30D158' },
   { to: '/notifications', icon: Bell, label: 'Notifications', color: '#FF9F0A' },
@@ -103,7 +103,7 @@ function Sidebar() {
           <NavLink
             key={to}
             to={to}
-            end={to === '/'}
+            end={to === '/dashboard'}
             style={({ isActive }) => ({
               display: 'flex',
               alignItems: 'center',

@@ -48,7 +48,7 @@ class ProjectSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'description', 'owner', 'members', 'member_count', 
                   'created_at', 'updated_at', 'is_active', 
                   'asset_file_url', 'asset_file_type', 'asset_filename', 'thumbnail_url',
-                  'folder', 'folder_id']
+                  'folder', 'folder_id', 'share_token']
 
     def get_member_count(self, obj):
         return obj.members.count()
@@ -56,21 +56,27 @@ class ProjectSerializer(serializers.ModelSerializer):
     def get_thumbnail_url(self, obj):
         """Get thumbnail URL from the first asset with a thumbnail"""
         request = self.context.get('request')
-        # Try to get assets for this project
-        assets = obj.assets.filter(is_archived=False)
         
-        # Find first asset with a thumbnail
-        for asset in assets:
-            current_version = asset.versions.filter(is_current=True).first()
-            if current_version and current_version.thumbnail:
-                # Build URL manually if request is not available or has no host
-                if request and hasattr(request, 'build_absolute_uri'):
-                    try:
-                        return request.build_absolute_uri(f'/api/versioning/media/{current_version.thumbnail.name}')
-                    except:
-                        return f'http://localhost:8000/api/versioning/media/{current_version.thumbnail.name}'
-                else:
-                    return f'http://localhost:8000/api/versioning/media/{current_version.thumbnail.name}'
+        try:
+            # Query for first asset with non-archived status
+            asset = obj.assets.filter(is_archived=False).first()
+            if asset:
+                # Get the current version
+                current_version = asset.versions.filter(is_current=True).first()
+                if current_version and current_version.thumbnail:
+                    thumbnail_name = current_version.thumbnail.name
+                    if request and hasattr(request, 'build_absolute_uri'):
+                        try:
+                            return request.build_absolute_uri(f'/api/versioning/media/{thumbnail_name}')
+                        except:
+                            return f'http://localhost:8000/api/versioning/media/{thumbnail_name}'
+                    else:
+                        return f'http://localhost:8000/api/versioning/media/{thumbnail_name}'
+        except Exception as e:
+            # Log error but don't crash
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Error getting thumbnail_url: {e}")
         
         return None
     
