@@ -7,3 +7,5 @@ python-decouple>=3.8
 channels>=4.0
 daphne>=4.0
 python-dateutil>=2.8
+PyMuPDF>=1.23.0
+pdf2image>=1.17.0

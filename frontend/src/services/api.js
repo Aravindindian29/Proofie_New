@@ -7,6 +7,19 @@ const api = axios.create({
   },
 })
 
+// Restore token from localStorage on initialization
+try {
+  const authStorage = localStorage.getItem('auth-storage')
+  if (authStorage) {
+    const authData = JSON.parse(authStorage)
+    if (authData?.state?.token) {
+      api.defaults.headers.common['Authorization'] = `Token ${authData.state.token}`
+    }
+  }
+} catch (e) {
+  console.error('Failed to restore auth token:', e)
+}
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {

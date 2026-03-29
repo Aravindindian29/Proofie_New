@@ -1,25 +1,24 @@
 import React, { useState, useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, FolderOpen, GitBranch, Bell, User, Settings, Menu, ChevronLeft } from 'lucide-react'
+import { LayoutDashboard, ClipboardList, Folder, GitBranch, Bell, User, Settings, Menu, ChevronLeft } from 'lucide-react'
 
-const navItems = [
-  { to: '/', icon: LayoutDashboard, label: 'Dashboard',     color: '#0A84FF' },
-  { to: '/projects', icon: FolderOpen,    label: 'Proofs',     color: '#5E5CE6' },
-  { to: '/workflows', icon: GitBranch,    label: 'Workflows',    color: '#30D158' },
-  { to: '/notifications', icon: Bell,     label: 'Notifications',color: '#FF9F0A' },
-  { to: '/profile', icon: User,           label: 'Profile',      color: '#8E44AD' },
-  { to: '/settings', icon: Settings,      label: 'Settings',     color: '#FF6B35' },
+const mainNavItems = [
+  { to: '/', icon: LayoutDashboard, label: 'Dashboard', color: '#0A84FF' },
+  { to: '/projects', icon: ClipboardList, label: 'Proofs', color: '#FF375F' },
+  { to: '/folders', icon: Folder, label: 'Folders', color: '#8E44AD' },
+  { to: '/workflows', icon: GitBranch, label: 'Workflows', color: '#30D158' },
+  { to: '/notifications', icon: Bell, label: 'Notifications', color: '#FF9F0A' },
+  { to: '/profile', icon: User, label: 'Profile', color: '#8E44AD' },
+  { to: '/settings', icon: Settings, label: 'Settings', color: '#FF6B35' },
 ]
 
 function Sidebar() {
   const [isCollapsed, setIsCollapsed] = useState(() => {
-    // Load saved state from localStorage, default to expanded (false)
     const saved = localStorage.getItem('sidebar-collapsed')
     return saved === 'true'
   })
 
   useEffect(() => {
-    // Save state to localStorage whenever it changes
     localStorage.setItem('sidebar-collapsed', isCollapsed.toString())
   }, [isCollapsed])
 
@@ -100,7 +99,7 @@ function Sidebar() {
 
       {/* Nav */}
       <nav style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {navItems.map(({ to, icon: Icon, label, color }) => (
+        {mainNavItems.map(({ to, icon: Icon, label, color }) => (
           <NavLink
             key={to}
             to={to}

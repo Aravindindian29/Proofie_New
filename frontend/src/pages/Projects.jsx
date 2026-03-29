@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import CrushLoader from '../components/CrushLoader'
 import { Link } from 'react-router-dom'
-import { Plus, FolderOpen, Users, Calendar } from 'lucide-react'
+import { Plus, FolderOpen, Users, Calendar, Clock, Hourglass } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
 import ProjectDetailsTray from '../components/ProjectDetailsTray'
@@ -22,9 +22,19 @@ function Projects() {
   const [showModal, setShowModal] = useState(false)
   const [selectedProject, setSelectedProject] = useState(null)
   const [isTrayOpen, setIsTrayOpen] = useState(false)
+  const [currentPage, setCurrentPage] = useState(1)
+  const itemsPerPage = 7 // 7 projects + 1 create card = 8 total
+
+  const totalPages = Math.ceil(projects.length / itemsPerPage)
+  const startIndex = (currentPage - 1) * itemsPerPage
+  const endIndex = startIndex + itemsPerPage
+  const paginatedProjects = projects.slice(startIndex, endIndex)
 
   const handleCreateSuccess = (newProject) => {
     setProjects([newProject, ...projects])
+    setCurrentPage(1) // Go to first page to see the new project
+    // Refresh projects to get thumbnail URL
+    setTimeout(() => fetchProjects(), 500)
   }
 
   const handleProjectClick = (project) => {
@@ -40,8 +50,14 @@ function Projects() {
   const fetchProjects = async () => {
     try {
       const response = await api.get('/versioning/projects/')
-      setProjects(response.data.results || response.data)
-    } catch { toast.error('Failed to fetch projects') }
+      console.log('Projects API response:', response.data)
+      const projectsData = response.data.results || response.data
+      console.log('Projects data:', projectsData)
+      setProjects(projectsData)
+    } catch (err) { 
+      console.error('Failed to fetch projects:', err)
+      toast.error('Failed to fetch projects') 
+    }
     finally { setLoading(false) }
   }
 
@@ -67,68 +83,236 @@ function Projects() {
       {loading ? (
         <CrushLoader text="Loading proofs..." />
       ) : projects.length > 0 ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 20 }}>
-          {/* Create New Proof Card - First in grid */}
-          <div
-            onClick={openModal}
-            className="glass-card"
-            style={{ 
-              padding: '24px', 
-              display: 'flex', 
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              border: '1px solid rgba(10, 132, 255, 0.2)',
-              background: 'rgba(10, 132, 255, 0.05)',
-              minHeight: '200px',
-              gap: 12
-            }}>
-            <Plus size={28} color="#0A84FF" strokeWidth={2.5} />
-            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)', textAlign: 'center' }}>
-              Click here to start a new proof
-            </span>
-          </div>
-          {projects.map((project, i) => (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 20 }}>
+            {/* Create New Proof Card - First in grid */}
             <div
-              key={project.id}
-              onClick={() => handleProjectClick(project)}
+              onClick={openModal}
               className="glass-card"
-              style={{ padding: '24px', textDecoration: 'none', display: 'block', cursor: 'pointer' }}>
-              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 18 }}>
+              style={{ 
+                padding: '24px', 
+                display: 'flex', 
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                border: '1px solid rgba(10, 132, 255, 0.2)',
+                background: 'rgba(10, 132, 255, 0.05)',
+                minHeight: '160px',
+                gap: 12
+              }}>
+              <Plus size={28} color="#0A84FF" strokeWidth={2.5} />
+              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)', textAlign: 'center' }}>
+                Click here to start a new proof
+              </span>
+            </div>
+            {paginatedProjects.map((project, i) => (
+              <div
+                key={project.id}
+                onClick={() => handleProjectClick(project)}
+                className="glass-card"
+                style={{ padding: '0', textDecoration: 'none', display: 'flex', flexDirection: 'column', cursor: 'pointer', overflow: 'hidden' }}>
+              {/* Thumbnail Preview Area */}
+              <div style={{
+                width: '100%',
+                height: '160px',
+                background: project.thumbnail_url ? 'transparent' : colors[i % colors.length],
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                position: 'relative',
+                overflow: 'hidden'
+              }}>
+                {project.thumbnail_url ? (
+                  <img 
+                    src={project.thumbnail_url} 
+                    alt={project.name}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    onError={(e) => {
+                      e.target.style.display = 'none'
+                      e.target.parentElement.style.background = colors[i % colors.length]
+                    }}
+                  />
+                ) : project.asset_file_type === 'pdf' ? (
+                  <div style={{
+                    width: '100%',
+                    height: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)',
+                    fontSize: '48px'
+                  }}>
+                    📄
+                  </div>
+                ) : project.asset_file_type === 'image' ? (
+                  <img 
+                    src={project.asset_file_url} 
+                    alt={project.name}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    onError={(e) => {
+                      e.target.style.display = 'none'
+                      e.target.parentElement.style.background = colors[i % colors.length]
+                    }}
+                  />
+                ) : project.asset_file_type === 'video' ? (
+                  <video
+                    src={project.asset_file_url}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    muted
+                    preload="metadata"
+                  />
+                ) : (
+                  <div style={{
+                    width: 48, height: 48, borderRadius: 14,
+                    background: colors[i % colors.length],
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontSize: '1.2rem', fontWeight: 900, color: '#fff',
+                    boxShadow: '0 6px 20px rgba(10,132,255,0.3)',
+                  }}>
+                    {project.name?.[0]?.toUpperCase()}
+                  </div>
+                )}
+                {/* File type badge */}
                 <div style={{
-                  width: 48, height: 48, borderRadius: 14,
-                  background: colors[i % colors.length],
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: '1.2rem', fontWeight: 900, color: '#fff',
-                  boxShadow: '0 6px 20px rgba(10,132,255,0.3)',
+                  position: 'absolute',
+                  bottom: '8px',
+                  left: '8px',
+                  padding: '4px 8px',
+                  background: 'rgba(0,0,0,0.7)',
+                  borderRadius: '4px',
+                  fontSize: '10px',
+                  color: '#fff',
+                  textTransform: 'uppercase',
+                  fontWeight: 600
                 }}>
-                  {project.name?.[0]?.toUpperCase()}
+                  {project.asset_file_type || 'Project'}
                 </div>
-                <span className={`badge ${project.is_active ? 'badge-success' : 'badge-danger'}`}>
-                  {project.is_active ? 'Active' : 'Inactive'}
-                </span>
               </div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#fff', marginBottom: 8 }}>
-                {project.name}
-              </h3>
-              <p style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.4)', marginBottom: 18, lineHeight: 1.5 }}>
-                {project.description}
-              </p>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 5,
-                  fontSize: '0.78rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>
-                  <Users size={13} strokeWidth={2.5} /> {project.reviewers?.length || project.reviewer_count || project.member_count || 0} members
-                </span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 5,
-                  fontSize: '0.78rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>
-                  <Calendar size={13} strokeWidth={2.5} />
-                  {new Date(project.created_at).toLocaleDateString()}
-                </span>
+              
+              {/* Content Area */}
+              <div style={{ padding: '8px 12px' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end', marginBottom: 4 }}>
+                  <span style={{
+                    padding: '3px 8px',
+                    borderRadius: '4px',
+                    fontSize: '0.7rem',
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    background: project.is_active ? 'rgba(255,214,10,0.15)' : 'rgba(255,55,95,0.15)',
+                    color: project.is_active ? '#FFD60A' : '#FF375F',
+                    border: project.is_active ? '2px solid rgba(255,214,10,0.4)' : '2px solid rgba(255,55,95,0.4)'
+                  }}>
+                    {project.is_active ? (
+                      <><Hourglass size={10} strokeWidth={2.5} /> In Progress</>
+                    ) : 'Inactive'}
+                  </span>
+                </div>
+                <h3 style={{ 
+                  fontSize: '0.9rem', 
+                  fontWeight: 700, 
+                  color: '#fff', 
+                  marginBottom: 8,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis'
+                }}>
+                  {project.name}
+                </h3>
+                {project.description && (
+                  <p style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)', marginBottom: 6, lineHeight: 1.3, minHeight: 'auto' }}>
+                    {project.description}
+                  </p>
+                )}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 4, alignItems: 'center' }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 3,
+                    fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>
+                    <Users size={11} strokeWidth={2.5} /> {project.reviewers?.length || project.reviewer_count || project.member_count || 0} members
+                  </span>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 3,
+                    fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>
+                    <Calendar size={11} strokeWidth={2.5} />
+                    {new Date(project.created_at).toLocaleDateString()}
+                  </span>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 3,
+                    fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>
+                    <Clock size={11} strokeWidth={2.5} />
+                    {(new Date(project.updated_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', hour12: true})).replace(/\s?(am|pm)$/i, (match) => match.toUpperCase())}
+                  </span>
+                </div>
               </div>
             </div>
           ))}
         </div>
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 32 }}>
+            <button
+              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+              disabled={currentPage === 1}
+              style={{
+                padding: '8px 16px',
+                borderRadius: 10,
+                background: currentPage === 1 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)',
+                border: '1px solid rgba(255,255,255,0.2)',
+                color: currentPage === 1 ? 'rgba(255,255,255,0.3)' : '#fff',
+                cursor: currentPage === 1 ? 'not-allowed' : 'pointer',
+                fontSize: '0.85rem',
+                fontWeight: 600,
+                transition: 'all 0.2s'
+              }}
+            >
+              Previous
+            </button>
+            
+            <div style={{ display: 'flex', gap: 6 }}>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                <button
+                  key={page}
+                  onClick={() => setCurrentPage(page)}
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 10,
+                    background: currentPage === page ? '#FF375F' : 'rgba(255,255,255,0.1)',
+                    border: '1px solid rgba(255,255,255,0.2)',
+                    color: '#fff',
+                    cursor: 'pointer',
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                    transition: 'all 0.2s'
+                  }}
+                >
+                  {page}
+                </button>
+              ))}
+            </div>
+            
+            <button
+              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages}
+              style={{
+                padding: '8px 16px',
+                borderRadius: 10,
+                background: currentPage === totalPages ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)',
+                border: '1px solid rgba(255,255,255,0.2)',
+                color: currentPage === totalPages ? 'rgba(255,255,255,0.3)' : '#fff',
+                cursor: currentPage === totalPages ? 'not-allowed' : 'pointer',
+                fontSize: '0.85rem',
+                fontWeight: 600,
+                transition: 'all 0.2s'
+              }}
+            >
+              Next
+            </button>
+          </div>
+        )}
+      </>
       ) : (
         <div className="glass-card-static" style={{ textAlign: 'center', padding: '80px 40px' }}>
           <div style={{

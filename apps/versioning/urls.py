@@ -1,6 +1,6 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .views import ProjectViewSet, CreativeAssetViewSet, FileVersionViewSet
+from .views import ProjectViewSet, CreativeAssetViewSet, FileVersionViewSet, FolderViewSet
 from .token_views import AssetTokenViewSet, token_asset_view
 from . import asset_serving
 from . import simple_serve
@@ -14,6 +14,7 @@ router.register(r'projects', ProjectViewSet, basename='project')
 router.register(r'assets', CreativeAssetViewSet, basename='asset')
 router.register(r'versions', FileVersionViewSet, basename='version')
 router.register(r'tokens', AssetTokenViewSet, basename='asset_token')
+router.register(r'folders', FolderViewSet, basename='folder')
 
 urlpatterns = [
     path('', include(router.urls)),

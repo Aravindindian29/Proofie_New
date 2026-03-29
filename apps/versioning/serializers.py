@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Project, ProjectMember, CreativeAsset, FileVersion, VersionComment
+from .models import Project, ProjectMember, CreativeAsset, FileVersion, VersionComment, Folder
 from django.contrib.auth.models import User
 
 
@@ -7,6 +7,23 @@ class UserBasicSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ['id', 'username', 'email', 'first_name', 'last_name']
+
+
+class FolderSerializer(serializers.ModelSerializer):
+    owner = UserBasicSerializer(read_only=True)
+    project_count = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = Folder
+        fields = ['id', 'name', 'description', 'owner', 'project_count', 'created_at', 'updated_at', 'is_active']
+    
+    def get_project_count(self, obj):
+        return obj.project_count
+    
+    def validate_name(self, value):
+        if not value or not value.strip():
+            raise serializers.ValidationError("Folder name is required.")
+        return value.strip()
 
 
 class ProjectMemberSerializer(serializers.ModelSerializer):
@@ -22,13 +39,40 @@ class ProjectSerializer(serializers.ModelSerializer):
     owner = UserBasicSerializer(read_only=True)
     members = ProjectMemberSerializer(many=True, read_only=True)
     member_count = serializers.SerializerMethodField()
+    thumbnail_url = serializers.SerializerMethodField()
+    folder = FolderSerializer(read_only=True)
+    folder_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
 
     class Meta:
         model = Project
-        fields = ['id', 'name', 'description', 'owner', 'members', 'member_count', 'created_at', 'updated_at', 'is_active']
+        fields = ['id', 'name', 'description', 'owner', 'members', 'member_count', 
+                  'created_at', 'updated_at', 'is_active', 
+                  'asset_file_url', 'asset_file_type', 'asset_filename', 'thumbnail_url',
+                  'folder', 'folder_id']
 
     def get_member_count(self, obj):
         return obj.members.count()
+    
+    def get_thumbnail_url(self, obj):
+        """Get thumbnail URL from the first asset with a thumbnail"""
+        request = self.context.get('request')
+        # Try to get assets for this project
+        assets = obj.assets.filter(is_archived=False)
+        
+        # Find first asset with a thumbnail
+        for asset in assets:
+            current_version = asset.versions.filter(is_current=True).first()
+            if current_version and current_version.thumbnail:
+                # Build URL manually if request is not available or has no host
+                if request and hasattr(request, 'build_absolute_uri'):
+                    try:
+                        return request.build_absolute_uri(f'/api/versioning/media/{current_version.thumbnail.name}')
+                    except:
+                        return f'http://localhost:8000/api/versioning/media/{current_version.thumbnail.name}'
+                else:
+                    return f'http://localhost:8000/api/versioning/media/{current_version.thumbnail.name}'
+        
+        return None
     
     def validate_name(self, value):
         if not value or not value.strip():
@@ -73,10 +117,11 @@ class CreativeAssetSerializer(serializers.ModelSerializer):
     versions = FileVersionSerializer(many=True, read_only=True)
     current_version = serializers.SerializerMethodField()
     version_count = serializers.SerializerMethodField()
+    thumbnail_url = serializers.SerializerMethodField()
 
     class Meta:
         model = CreativeAsset
-        fields = ['id', 'name', 'description', 'file_type', 'project', 'created_by', 'created_at', 'updated_at', 'is_archived', 'versions', 'current_version', 'version_count']
+        fields = ['id', 'name', 'description', 'file_type', 'project', 'created_by', 'created_at', 'updated_at', 'is_archived', 'versions', 'current_version', 'version_count', 'thumbnail_url']
 
     def get_current_version(self, obj):
         current = obj.versions.filter(is_current=True).first()
@@ -84,6 +129,21 @@ class CreativeAssetSerializer(serializers.ModelSerializer):
 
     def get_version_count(self, obj):
         return obj.versions.count()
+    
+    def get_thumbnail_url(self, obj):
+        """Get thumbnail URL from current version"""
+        request = self.context.get('request')
+        current = obj.versions.filter(is_current=True).first()
+        if current and current.thumbnail:
+            # Build URL manually if request is not available or has no host
+            if request and hasattr(request, 'build_absolute_uri'):
+                try:
+                    return request.build_absolute_uri(f'/api/versioning/media/{current.thumbnail.name}')
+                except:
+                    return f'http://localhost:8000/api/versioning/media/{current.thumbnail.name}'
+            else:
+                return f'http://localhost:8000/api/versioning/media/{current.thumbnail.name}'
+        return None
 
 
 class FileVersionUploadSerializer(serializers.ModelSerializer):

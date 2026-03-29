@@ -1,128 +1,15 @@
 import React, { useState, useEffect } from 'react'
-import { X, FileText, Users, Calendar, Clock, Tag, Download, Eye, Edit, Share2, ChevronRight, ChevronLeft, Link, Send, Copy, MoreHorizontal } from 'lucide-react'
+import { X, ChevronLeft, Link, Send, Download, MoreHorizontal, Eye, Users, Calendar, Clock, Hourglass, User } from 'lucide-react'
 import api from '../services/api'
 
-// Compact PDF Viewer for Tray
-const TrayPDFViewer = ({ asset }) => {
-  const [pdfUrl, setPdfUrl] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-
-  const getMediaUrl = (fileUrl) => {
-    console.log('🔗 Tray getMediaUrl input:', fileUrl)
-    if (!fileUrl) return null
-    
-    // If it's already a full URL, return as-is
-    if (fileUrl.startsWith('http://localhost:8000/')) {
-      console.log('🔗 Using full URL:', fileUrl)
-      return fileUrl
-    }
-    
-    // If it's already the correct API path, add the domain
-    if (fileUrl.startsWith('/api/versioning/media/')) {
-      const url = `http://localhost:8000${fileUrl}`
-      console.log('🔗 Converting API path to full URL:', url)
-      return url
-    }
-    
-    // Convert old /media/ paths to new API paths
-    if (fileUrl.startsWith('/media/')) {
-      const url = `http://localhost:8000/api/versioning/media${fileUrl.replace('/media', '')}`
-      console.log('🔗 Converting /media/ to API URL:', url)
-      return url
-    }
-    
-    // Default case - assume it's a relative path
-    const url = `http://localhost:8000/api/versioning/media${fileUrl.startsWith('/') ? '' : '/'}${fileUrl}`
-    console.log('🔗 Using default pattern:', url)
-    return url
-  }
-
-  useEffect(() => {
-    if (asset?.current_version?.file_url) {
-      const url = getMediaUrl(asset.current_version.file_url)
-      setPdfUrl(url)
-      setLoading(false)
-    }
-  }, [asset])
-
-  if (!asset || asset.file_type !== 'pdf') {
-    return null
-  }
-
-  const isChrome = /Chrome/.test(navigator.userAgent) && /Google Inc/.test(navigator.vendor)
-
-  return (
-    <div style={{ 
-      marginTop: '16px',
-      border: '1px solid rgba(255,255,255,0.1)',
-      borderRadius: '8px',
-      overflow: 'hidden',
-      background: '#000'
-    }}>
-      <div style={{
-        padding: '12px',
-        background: 'rgba(255,255,255,0.05)',
-        borderBottom: '1px solid rgba(255,255,255,0.1)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center'
-      }}>
-        <span style={{ color: '#fff', fontSize: '14px', fontWeight: 500 }}>
-          📄 PDF Preview
-        </span>
-        <button
-          onClick={() => {
-            console.log('🔗 Opening PDF in new tab:', pdfUrl)
-            window.open(pdfUrl, '_blank')
-          }}
-          style={{
-            padding: '6px 12px',
-            background: '#0A84FF',
-            color: 'white',
-            border: 'none',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '12px'
-          }}
-        >
-          Open in New Tab
-        </button>
-      </div>
-      <div style={{ height: '400px', background: '#fff' }}>
-        {isChrome ? (
-          <embed
-            src={pdfUrl}
-            type="application/pdf"
-            style={{
-              width: '100%',
-              height: '100%',
-              border: 'none'
-            }}
-            title={asset.name}
-            onError={(e) => {
-              console.error('❌ Tray PDF embed failed:', e)
-              setError('Failed to load PDF')
-            }}
-            onLoad={() => {
-              console.log('✅ Tray PDF embed loaded successfully')
-            }}
-          />
-        ) : (
-          <iframe
-            src={pdfUrl}
-            style={{
-              width: '100%',
-              height: '100%',
-              border: 'none'
-            }}
-            title={asset.name}
-          />
-        )}
-      </div>
-    </div>
-  )
-}
+const colors = [
+  'linear-gradient(135deg,#0A84FF,#5E5CE6)',
+  'linear-gradient(135deg,#5E5CE6,#FF375F)',
+  'linear-gradient(135deg,#30D158,#0A84FF)',
+  'linear-gradient(135deg,#FF9F0A,#FF375F)',
+  'linear-gradient(135deg,#FF375F,#5E5CE6)',
+  'linear-gradient(135deg,#FFD60A,#FF9F0A)',
+]
 
 function ProjectDetailsTray({ isOpen, onClose, project }) {
   const [projectWithAssets, setProjectWithAssets] = useState(null)
@@ -202,6 +89,17 @@ function ProjectDetailsTray({ isOpen, onClose, project }) {
   }
 
   const displayProject = projectWithAssets || project
+
+  // Helper to get the first asset for preview
+  const getFirstAsset = () => {
+    if (displayProject?.assets?.length > 0) {
+      return displayProject.assets[0]
+    }
+    return null
+  }
+
+  const firstAsset = getFirstAsset()
+
   return (
     <>
       {/* Backdrop */}
@@ -228,8 +126,8 @@ function ProjectDetailsTray({ isOpen, onClose, project }) {
         style={{
           position: 'fixed',
           top: 0,
-          right: isOpen ? '0px' : '-600px',
-          width: '600px',
+          right: isOpen ? '0px' : '-750px',
+          width: '750px',
           height: '100vh',
           background: 'rgba(20, 20, 30, 0.95)',
           backdropFilter: 'blur(20px)',
@@ -415,72 +313,260 @@ function ProjectDetailsTray({ isOpen, onClose, project }) {
 
         {/* Content */}
         <div style={{ flex: 1, overflow: 'auto', padding: '24px' }}>
+          {/* Proof Preview Card with Labels - Side by side layout */}
+          <div style={{ display: 'flex', gap: '60px', marginBottom: '24px', alignItems: 'flex-start' }}>
+            {/* Left side - Proof Preview Card */}
+            <div
+              style={{
+                width: '220px',
+                borderRadius: '12px',
+                overflow: 'hidden',
+                background: 'rgba(255,255,255,0.04)',
+                border: '1px solid rgba(255,255,255,0.07)',
+                flexShrink: 0,
+              }}
+            >
+              {/* Thumbnail Preview Area Only - No Content Section */}
+              <div style={{
+                width: '100%',
+                height: '160px',
+                background: displayProject?.thumbnail_url ? 'transparent' : colors[0],
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                position: 'relative',
+                overflow: 'hidden'
+              }}>
+                {displayProject?.thumbnail_url ? (
+                  <img 
+                    src={displayProject.thumbnail_url} 
+                    alt={displayProject.name}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    onError={(e) => {
+                      e.target.style.display = 'none'
+                      e.target.parentElement.style.background = colors[0]
+                    }}
+                  />
+                ) : displayProject?.asset_file_type === 'pdf' ? (
+                  <div style={{
+                    width: '100%',
+                    height: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)',
+                    fontSize: '48px'
+                  }}>
+                    📄
+                  </div>
+                ) : displayProject?.asset_file_type === 'image' ? (
+                  <img 
+                    src={displayProject.asset_file_url} 
+                    alt={displayProject.name}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    onError={(e) => {
+                      e.target.style.display = 'none'
+                      e.target.parentElement.style.background = colors[0]
+                    }}
+                  />
+                ) : displayProject?.asset_file_type === 'video' ? (
+                  <video
+                    src={displayProject.asset_file_url}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    muted
+                    preload="metadata"
+                  />
+                ) : firstAsset?.file_type === 'pdf' ? (
+                  <div style={{
+                    width: '100%',
+                    height: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)',
+                    fontSize: '48px'
+                  }}>
+                    📄
+                  </div>
+                ) : firstAsset?.file_type === 'image' ? (
+                  <img 
+                    src={firstAsset.file_url} 
+                    alt={firstAsset.name}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    onError={(e) => {
+                      e.target.style.display = 'none'
+                      e.target.parentElement.style.background = colors[0]
+                    }}
+                  />
+                ) : firstAsset?.file_type === 'video' ? (
+                  <video
+                    src={firstAsset.file_url}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    muted
+                    preload="metadata"
+                  />
+                ) : (
+                  <div style={{
+                    width: 48, height: 48, borderRadius: 14,
+                    background: colors[0],
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontSize: '1.2rem', fontWeight: 900, color: '#fff',
+                    boxShadow: '0 6px 20px rgba(10,132,255,0.3)',
+                  }}>
+                    {displayProject?.name?.[0]?.toUpperCase()}
+                  </div>
+                )}
+                {/* File type badge */}
+                <div style={{
+                  position: 'absolute',
+                  bottom: '8px',
+                  left: '8px',
+                  padding: '4px 8px',
+                  background: 'rgba(0,0,0,0.7)',
+                  borderRadius: '4px',
+                  fontSize: '10px',
+                  color: '#fff',
+                  textTransform: 'uppercase',
+                  fontWeight: 600
+                }}>
+                  {displayProject?.asset_file_type || firstAsset?.file_type || 'Project'}
+                </div>
+              </div>
+            </div>
+
+            {/* Right side - Labels */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1 }}>
+              {/* Folder */}
+              <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '36px' }}>
+                <span style={{ fontSize: '1rem', color: 'rgba(255,255,255,0.4)', fontWeight: 500, width: '80px' }}>Folder</span>
+                <span style={{ fontSize: '0.85rem', color: '#fff', fontWeight: 600 }}>
+                  {displayProject?.folder_name || displayProject?.folder || '—'}
+                </span>
+              </div>
+
+              {/* Status */}
+              <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '36px' }}>
+                <span style={{ fontSize: '1rem', color: 'rgba(255,255,255,0.4)', fontWeight: 500, width: '80px' }}>Status</span>
+                <span style={{ 
+                  fontSize: '0.75rem', 
+                  color: displayProject?.is_active ? '#FFD60A' : '#FF375F', 
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '4px 10px',
+                  background: displayProject?.is_active ? 'rgba(255,214,10,0.15)' : 'rgba(255,55,95,0.15)',
+                  borderRadius: '6px',
+                  border: displayProject?.is_active ? '1px solid rgba(255,214,10,0.4)' : '1px solid rgba(255,55,95,0.4)'
+                }}>
+                  {displayProject?.is_active ? (
+                    <Hourglass size={14} color="#FFD60A" strokeWidth={3.5} />
+                  ) : (
+                    <span style={{ 
+                      width: 8, height: 8, borderRadius: '50%', 
+                      background: '#FF375F',
+                      display: 'inline-block'
+                    }} />
+                  )}
+                  {displayProject?.is_active ? 'In Progress' : 'Inactive'}
+                </span>
+              </div>
+
+              {/* Owner */}
+              <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '36px' }}>
+                <span style={{ fontSize: '1rem', color: 'rgba(255,255,255,0.4)', fontWeight: 500, width: '80px' }}>Owner</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  {/* Profile Icon */}
+                  <div style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: '50%',
+                    background: 'linear-gradient(135deg,#0A84FF,#5E5CE6)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '0.9rem',
+                    fontWeight: 700,
+                    color: '#fff',
+                    flexShrink: 0
+                  }}>
+                    {displayProject?.owner?.username?.[0]?.toUpperCase() || 
+                     displayProject?.created_by?.username?.[0]?.toUpperCase() || 
+                     <User size={18} />}
+                  </div>
+                  {/* Username and Email */}
+                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    <span style={{ fontSize: '0.85rem', color: '#fff', fontWeight: 600 }}>
+                      {displayProject?.owner?.username || 
+                       displayProject?.owner_name || 
+                       displayProject?.created_by?.username || 
+                       '—'}
+                    </span>
+                    <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', fontWeight: 400 }}>
+                      {displayProject?.owner?.email || 
+                       displayProject?.created_by?.email || 
+                       ''}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Created */}
+              <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '36px' }}>
+                <span style={{ fontSize: '1rem', color: 'rgba(255,255,255,0.4)', fontWeight: 500, width: '80px' }}>Created</span>
+                <span style={{ fontSize: '0.85rem', color: '#fff', fontWeight: 600 }}>
+                  {displayProject?.created_at 
+                    ? (() => {
+                        const date = new Date(displayProject.created_at)
+                        const dateStr = date.toLocaleDateString()
+                        let timeStr = date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', hour12: true})
+                        timeStr = timeStr.replace(/\s?(am|pm)$/i, (match) => match.toUpperCase())
+                        return `${dateStr} ${timeStr}`
+                      })()
+                    : '—'}
+                </span>
+              </div>
+
+              {/* Assets */}
+              <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', gap: '36px' }}>
+                <span style={{ fontSize: '1rem', color: 'rgba(255,255,255,0.4)', fontWeight: 500, width: '80px', flexShrink: 0 }}>Assets</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
+                  {displayProject?.assets?.length > 0 ? (
+                    displayProject.assets.map((asset, index) => (
+                      <div key={asset.id || index} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontSize: '0.85rem', color: '#fff', fontWeight: 600 }}>
+                          {displayProject?.name || 'Untitled Proof'}
+                        </span>
+                        <span style={{ 
+                          fontSize: '0.65rem', 
+                          color: 'rgba(255,255,255,0.6)', 
+                          fontWeight: 500,
+                          textTransform: 'uppercase',
+                          padding: '2px 6px',
+                          background: 'rgba(255,255,255,0.1)',
+                          borderRadius: '4px'
+                        }}>
+                          {asset.file_type || asset.fileType || '—'}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <span style={{ fontSize: '0.85rem', color: '#fff', fontWeight: 600 }}>0</span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
           {loadingAssets ? (
             <div style={{ textAlign: 'center', padding: '40px 0' }}>
               <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: '14px' }}>
                 Loading assets...
               </div>
             </div>
-          ) : displayProject?.assets && displayProject.assets.length > 0 ? (
-            <div>
-              <h3 style={{ color: '#fff', fontSize: '16px', marginBottom: '16px', fontWeight: 600 }}>
-                Assets ({displayProject.assets.length})
-              </h3>
-              {displayProject.assets.map((asset) => (
-                <div key={asset.id} style={{
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  borderRadius: '8px',
-                  padding: '16px',
-                  marginBottom: '12px'
-                }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '8px' }}>
-                    <div>
-                      <h4 style={{ color: '#fff', fontSize: '14px', fontWeight: 500, margin: 0, marginBottom: '4px' }}>
-                        {asset.name}
-                      </h4>
-                      <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '12px', margin: 0 }}>
-                        {asset.file_type?.toUpperCase()} • Version {asset.current_version?.version_number || 1}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => {
-                        const fileUrl = `/files/${asset.id}`
-                        window.open(fileUrl, '_blank')
-                      }}
-                      style={{
-                        padding: '6px 10px',
-                        background: 'rgba(255,255,255,0.08)',
-                        border: '1px solid rgba(255,255,255,0.15)',
-                        borderRadius: '4px',
-                        color: 'rgba(255,255,255,0.8)',
-                        cursor: 'pointer',
-                        fontSize: '12px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px'
-                      }}
-                    >
-                      <Eye size={12} />
-                      View
-                    </button>
-                  </div>
-                  
-                  {/* PDF Viewer for PDF assets */}
-                  <TrayPDFViewer asset={asset} />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div style={{ textAlign: 'center', padding: '40px 0' }}>
-              <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px', marginBottom: '16px' }}>
-                No assets in this project yet
-              </div>
-              <div style={{ color: 'rgba(255,255,255,0.3)', fontSize: '12px' }}>
-                Check console for API errors if assets should be visible
-              </div>
-            </div>
-          )}
+          ) : null}
         </div>
       </div>
     </>

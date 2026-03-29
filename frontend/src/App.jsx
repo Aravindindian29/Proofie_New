@@ -10,6 +10,7 @@ import ResetPassword from './pages/ResetPassword'
 import EmailVerification from './pages/EmailVerification'
 import Dashboard from './pages/Dashboard'
 import Projects from './pages/Projects'
+import Folders from './pages/Folders'
 import ProjectDetail from './pages/ProjectDetail'
 import AssetDetail from './pages/AssetDetail'
 import FileViewer from './pages/FileViewer'
@@ -94,6 +95,7 @@ function App() {
           <Route element={<Layout />}>
             <Route path="/" element={<Dashboard />} />
             <Route path="/projects" element={<Projects />} />
+            <Route path="/folders" element={<Folders />} />
             <Route path="/projects/:id" element={<ProjectDetail />} />
             <Route path="/assets/:id" element={<AssetDetail />} />
             <Route path="/files/:id" element={<FileViewer />} />

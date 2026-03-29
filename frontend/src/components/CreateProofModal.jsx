@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { X, Plus, Users, XCircle } from 'lucide-react'
+import { X, Plus, Users, XCircle, Folder } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
 
@@ -16,8 +16,15 @@ function CreateProofModal({ isOpen, onClose, onSuccess }) {
   const [uploadedFiles, setUploadedFiles] = useState([])
   const [isDragging, setIsDragging] = useState(false)
   const [highlightedIndex, setHighlightedIndex] = useState(-1)
+  // Folder state
+  const [availableFolders, setAvailableFolders] = useState([])
+  const [selectedFolder, setSelectedFolder] = useState(null)
+  const [showFolderDropdown, setShowFolderDropdown] = useState(false)
+  const [folderHighlightedIndex, setFolderHighlightedIndex] = useState(-1)
+  const [folderNameInput, setFolderNameInput] = useState('')
   const usernameInputRef = useRef(null)
   const dropdownRef = useRef(null)
+  const folderDropdownRef = useRef(null)
   const itemRefs = useRef([])
 
   // Reset form state when modal opens
@@ -38,6 +45,12 @@ function CreateProofModal({ isOpen, onClose, onSuccess }) {
     setUploadedFiles([])
     setIsDragging(false)
     setHighlightedIndex(-1)
+    // Reset folder state
+    setAvailableFolders([])
+    setSelectedFolder(null)
+    setShowFolderDropdown(false)
+    setFolderHighlightedIndex(-1)
+    setFolderNameInput('')
   }
 
   const handleCreateProject = async (e) => {
@@ -71,14 +84,56 @@ function CreateProofModal({ isOpen, onClose, onSuccess }) {
     if (hasError) return
     
     try {
-      const response = await api.post('/versioning/projects/', {
+      // Step 1: Create the project with folder if selected
+      const projectPayload = {
         ...formData,
         reviewers: selectedReviewers.map(r => r.id)
-      })
-      onSuccess(response.data)
+      }
+      
+      // Include folder_name if user entered one (will auto-create folder on backend)
+      if (folderNameInput && folderNameInput.trim()) {
+        projectPayload.folder_name = folderNameInput.trim()
+      }
+      
+      // Include selected folder from dropdown if any
+      if (selectedFolder) {
+        projectPayload.folder_id = selectedFolder.id
+      }
+      
+      const projectResponse = await api.post('/versioning/projects/', projectPayload)
+      
+      const project = projectResponse.data
+      const projectId = project.id
+      
+      // Step 2: Upload each file as a CreativeAsset
+      let lastAssetResponse = null
+      for (const uploadedFile of uploadedFiles) {
+        const assetData = new FormData()
+        assetData.append('name', uploadedFile.name)
+        assetData.append('file', uploadedFile.file)
+        assetData.append('project', projectId)
+        
+        // Determine file_type from MIME type
+        let fileType = 'pdf'
+        if (uploadedFile.type.includes('image')) {
+          fileType = 'image'
+        } else if (uploadedFile.type.includes('video')) {
+          fileType = 'video'
+        }
+        assetData.append('file_type', fileType)
+        
+        const response = await api.post('/versioning/assets/', assetData, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        })
+        lastAssetResponse = response
+      }
+      
+      // Use the project data from the last asset upload (includes thumbnail_url)
+      const updatedProject = lastAssetResponse?.data || project
+      onSuccess(updatedProject)
       resetFormState()
       onClose()
-      toast.success('Proof created')
+      toast.success('Proof created with assets')
     } catch (error) {
       const errorMessage = error.response?.data?.detail || 
                           error.response?.data?.name?.[0] || 
@@ -95,6 +150,39 @@ function CreateProofModal({ isOpen, onClose, onSuccess }) {
       setAvailableUsers(response.data.results || response.data)
     } catch {
       toast.error('Failed to fetch users')
+    }
+  }
+
+  // Fetch available folders from API
+  const fetchFolders = async () => {
+    try {
+      const response = await api.get('/versioning/folders/')
+      setAvailableFolders(response.data.results || response.data)
+    } catch {
+      toast.error('Failed to fetch folders')
+    }
+  }
+
+  const handleFolderKeyDown = (e) => {
+    if (!showFolderDropdown || availableFolders.length === 0) return
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setFolderHighlightedIndex(prev => (prev + 1) % availableFolders.length)
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setFolderHighlightedIndex(prev => prev <= 0 ? availableFolders.length - 1 : prev - 1)
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      if (folderHighlightedIndex >= 0 && folderHighlightedIndex < availableFolders.length) {
+        const folder = availableFolders[folderHighlightedIndex]
+        setSelectedFolder(folder)
+        setShowFolderDropdown(false)
+        setFolderHighlightedIndex(-1)
+      }
+    } else if (e.key === 'Escape') {
+      setShowFolderDropdown(false)
+      setFolderHighlightedIndex(-1)
     }
   }
 
@@ -525,30 +613,107 @@ function CreateProofModal({ isOpen, onClose, onSuccess }) {
                       background: 'rgba(10, 132, 255, 0.05)'
                     }}>
                       {/* Header Labels */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                        <div style={{
-                          display: 'inline-block',
-                          fontSize: '0.65rem',
-                          fontWeight: 700,
-                          color: '#fff',
-                          padding: '1px 5px',
-                          border: '1px solid #0A6DD8',
-                          borderRadius: 4,
-                          background: '#0A6DD8',
-                          textAlign: 'center',
-                          minWidth: '24px'
-                        }}>
-                          S1
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <div style={{
+                            display: 'inline-block',
+                            fontSize: '0.65rem',
+                            fontWeight: 700,
+                            color: '#fff',
+                            padding: '1px 5px',
+                            border: '1px solid #0A6DD8',
+                            borderRadius: 4,
+                            background: '#0A6DD8',
+                            textAlign: 'center',
+                            minWidth: '24px'
+                          }}>
+                            S1
+                          </div>
+                          <div style={{
+                            fontSize: '0.85rem',
+                            fontWeight: 600,
+                            color: '#fff',
+                            padding: '2px 8px',
+                            border: '2px dashed rgba(255,255,255,0.5)',
+                            borderRadius: 4
+                          }}>
+                            Stage 1
+                          </div>
                         </div>
-                        <div style={{
-                          fontSize: '0.85rem',
-                          fontWeight: 600,
-                          color: '#fff',
-                          padding: '2px 8px',
-                          border: '2px dashed rgba(255,255,255,0.5)',
-                          borderRadius: 4
-                        }}>
-                          Stage 1
+                        {/* Add to Folder Button */}
+                        <div style={{ position: 'relative' }}>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              if (availableFolders.length === 0) fetchFolders()
+                              setShowFolderDropdown(!showFolderDropdown)
+                            }}
+                            onKeyDown={handleFolderKeyDown}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 4,
+                              padding: '6px 10px',
+                              background: 'rgba(10, 132, 255, 0.1)',
+                              border: '2px solid rgba(10, 132, 255, 0.5)',
+                              borderRadius: 6,
+                              color: '#0A84FF',
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            <Plus size={12} strokeWidth={3} /> Add to Folder
+                          </button>
+
+                          {/* Folder Dropdown */}
+                          {showFolderDropdown && availableFolders.length > 0 && (
+                            <div 
+                              ref={folderDropdownRef}
+                              style={{
+                                position: 'absolute',
+                                top: 'calc(100% + 4px)',
+                                right: 0,
+                                minWidth: '200px',
+                                background: 'rgba(30, 30, 40, 0.95)',
+                                border: '1px solid rgba(255,255,255,0.2)',
+                                borderRadius: 8,
+                                maxHeight: '200px',
+                                overflow: 'auto',
+                                zIndex: 1001
+                              }}
+                            >
+                              {availableFolders.map((folder, index) => (
+                                <div
+                                  key={folder.id}
+                                  onMouseDown={(e) => e.preventDefault()}
+                                  onClick={() => {
+                                    setSelectedFolder(folder)
+                                    setShowFolderDropdown(false)
+                                    setFolderHighlightedIndex(-1)
+                                  }}
+                                  style={{
+                                    padding: '10px 12px',
+                                    color: '#fff',
+                                    cursor: 'pointer',
+                                    borderBottom: '1px solid rgba(255,255,255,0.05)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: 8,
+                                    background: folderHighlightedIndex === index ? 'rgba(10, 132, 255, 0.2)' : 'transparent',
+                                    fontSize: '0.8rem',
+                                    fontWeight: 500
+                                  }}
+                                  onMouseEnter={() => setFolderHighlightedIndex(index)}
+                                  onMouseLeave={() => setFolderHighlightedIndex(-1)}
+                                >
+                                  <Folder size={14} strokeWidth={2} color="rgba(255,255,255,0.6)" />
+                                  {folder.name}
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -574,7 +739,7 @@ function CreateProofModal({ isOpen, onClose, onSuccess }) {
                             setTimeout(() => setShowUserDropdown(false), 200)
                           }}
                           className="input-field"
-                          style={{ width: '100%', padding: '8px 12px' }}
+                          style={{ width: '100%' }}
                         />
                         
                         {showUserDropdown && filteredUsers.length > 0 && (
@@ -637,6 +802,18 @@ function CreateProofModal({ isOpen, onClose, onSuccess }) {
                               ))}
                           </div>
                         )}
+                      </div>
+
+                      {/* Enter Folder Name (optional) - Inside S1 Container */}
+                      <div style={{ marginBottom: 16 }}>
+                        <input
+                          type="text"
+                          placeholder="Enter Folder Name (optional)"
+                          value={folderNameInput}
+                          onChange={(e) => setFolderNameInput(e.target.value)}
+                          className="input-field"
+                          style={{ width: '100%' }}
+                        />
                       </div>
 
                       {/* Selected Reviewers Section - Gray Tint */}

@@ -1,13 +1,21 @@
 import React, { useState, useEffect } from 'react'
 import CrushLoader from '../components/CrushLoader'
 import { Link, useNavigate } from 'react-router-dom'
-import { FolderOpen, FileText, CheckCircle, Clock, ArrowRight, Plus } from 'lucide-react'
+import { FolderOpen, FileText, CheckCircle, Clock, ArrowRight, Plus, Users, Calendar, Hourglass } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
 import { useAuthStore } from '../stores/authStore'
 import ProjectDetailsTray from '../components/ProjectDetailsTray'
 import CreateProofModal from '../components/CreateProofModal'
 
+const colors = [
+  'linear-gradient(135deg,#0A84FF,#5E5CE6)',
+  'linear-gradient(135deg,#5E5CE6,#FF375F)',
+  'linear-gradient(135deg,#30D158,#0A84FF)',
+  'linear-gradient(135deg,#FF9F0A,#FF375F)',
+  'linear-gradient(135deg,#FF375F,#5E5CE6)',
+  'linear-gradient(135deg,#FFD60A,#FF9F0A)',
+]
 const statCards = [
   { key: 'projects',        label: 'Proofs',          icon: FolderOpen,   gradient: 'linear-gradient(135deg,#0A84FF,#5E5CE6)', glow: 'rgba(10,132,255,0.35)' },
   { key: 'assets',          label: 'Assets',            icon: FileText,     gradient: 'linear-gradient(135deg,#5E5CE6,#FF375F)', glow: 'rgba(94,92,230,0.35)' },
@@ -44,7 +52,7 @@ function Dashboard() {
     try {
       const [projectsRes] = await Promise.all([api.get('/versioning/projects/')])
       const projects = projectsRes.data.results || projectsRes.data || []
-      setRecentProjects(projects.slice(0, 5))
+      setRecentProjects(projects.slice(0, 4))
       setStats(prev => ({ ...prev, projects: projects.length }))
     } catch (error) {
       console.error('Failed to fetch dashboard data:', error)
@@ -144,95 +152,144 @@ function Dashboard() {
         {loading ? (
           <CrushLoader />
         ) : recentProjects.length > 0 ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(302.8px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 20 }}>
             {recentProjects.map((project, i) => (
-              <div key={project.id} onClick={() => handleProjectClick(project)} style={{
-                textDecoration: 'none',
-                color: 'inherit'
-              }}>
+              <div
+                key={project.id}
+                onClick={() => handleProjectClick(project)}
+                className="glass-card"
+                style={{ padding: '0', textDecoration: 'none', display: 'flex', flexDirection: 'column', cursor: 'pointer', overflow: 'hidden' }}>
+                {/* Thumbnail Preview Area */}
                 <div style={{
+                  width: '100%',
+                  height: '160px',
+                  background: project.thumbnail_url ? 'transparent' : colors[i % colors.length],
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
                   display: 'flex',
-                  flexDirection: 'column',
-                  padding: '0',
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.07)',
-                  borderRadius: 12,
-                  transition: 'all 0.2s',
-                  animationDelay: `${i * 0.06}s`,
-                  cursor: 'pointer',
-                  width: '302.8px',
-                  height: '132px'
-                }}
-                  onMouseEnter={e => e.currentTarget.style.background='rgba(255,255,255,0.08)'}
-                  onMouseLeave={e => e.currentTarget.style.background='rgba(255,255,255,0.04)'}
-                >
-                  {/* PDF Display Box */}
-                  <div style={{
-                    width: '100%',
-                    height: '67px', // Half of 132px
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundImage: project.pdf_url ? `url(${project.pdf_url})` : 'none',
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                    backgroundColor: 'rgba(255,255,255,0.02)',
-                    position: 'relative',
-                    borderTopLeftRadius: 12,
-                    borderTopRightRadius: 12,
-                    overflow: 'hidden'
-                  }}>
-                    {!project.pdf_url && (
-                      <div style={{ textAlign: 'center' }}>
-                        <FileText size={24} color="rgba(255,255,255,0.3)" style={{ margin: '0 auto 4px', display: 'block' }} />
-                        <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.65rem', fontWeight: 500 }}>
-                          PDF Preview
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                  
-                  {/* Info Box */}
-                  <div style={{
-                    width: '100%',
-                    height: '65px', // Remaining space
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'center',
-                    padding: '8px 12px',
-                    borderBottomLeftRadius: 12,
-                    borderBottomRightRadius: 12,
-                    background: 'rgba(255,255,255,0.02)',
-                    borderTop: '1px solid rgba(255,255,255,0.05)'
-                  }}>
-                    <p style={{ 
-                      color: '#fff', 
-                      fontSize: '0.75rem', 
-                      fontWeight: 600, 
-                      margin: '0 0 4px 0',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis'
-                    }}>
-                      {project.pdf_name || project.name || 'Untitled PDF'}
-                    </p>
-                    <p style={{ 
-                      color: 'rgba(255,255,255,0.4)', 
-                      fontSize: '0.62rem', 
-                      fontWeight: 400, 
-                      margin: 0,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  position: 'relative',
+                  overflow: 'hidden'
+                }}>
+                  {project.thumbnail_url ? (
+                    <img 
+                      src={project.thumbnail_url} 
+                      alt={project.name}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      onError={(e) => {
+                        e.target.style.display = 'none'
+                        e.target.parentElement.style.background = colors[i % colors.length]
+                      }}
+                    />
+                  ) : project.asset_file_type === 'pdf' ? (
+                    <div style={{
+                      width: '100%',
+                      height: '100%',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 4
+                      justifyContent: 'center',
+                      background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)',
+                      fontSize: '48px'
                     }}>
-                      <Clock size={10} color="rgba(255,255,255,0.3)" />
-                      {project.last_updated ? new Date(project.last_updated).toLocaleString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      }) : 'No update time'}
+                      📄
+                    </div>
+                  ) : project.asset_file_type === 'image' ? (
+                    <img 
+                      src={project.asset_file_url} 
+                      alt={project.name}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      onError={(e) => {
+                        e.target.style.display = 'none'
+                        e.target.parentElement.style.background = colors[i % colors.length]
+                      }}
+                    />
+                  ) : project.asset_file_type === 'video' ? (
+                    <video
+                      src={project.asset_file_url}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      muted
+                      preload="metadata"
+                    />
+                  ) : (
+                    <div style={{
+                      width: 48, height: 48, borderRadius: 14,
+                      background: colors[i % colors.length],
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      fontSize: '1.2rem', fontWeight: 900, color: '#fff',
+                      boxShadow: '0 6px 20px rgba(10,132,255,0.3)',
+                    }}>
+                      {project.name?.[0]?.toUpperCase()}
+                    </div>
+                  )}
+                  {/* File type badge */}
+                  <div style={{
+                    position: 'absolute',
+                    bottom: '8px',
+                    left: '8px',
+                    padding: '4px 8px',
+                    background: 'rgba(0,0,0,0.7)',
+                    borderRadius: '4px',
+                    fontSize: '10px',
+                    color: '#fff',
+                    textTransform: 'uppercase',
+                    fontWeight: 600
+                  }}>
+                    {project.asset_file_type || 'Project'}
+                  </div>
+                </div>
+                
+                {/* Content Area */}
+                <div style={{ padding: '8px 12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end', marginBottom: 4 }}>
+                    <span style={{
+                      padding: '3px 8px',
+                      borderRadius: '4px',
+                      fontSize: '0.7rem',
+                      fontWeight: 600,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      background: project.is_active ? 'rgba(255,214,10,0.15)' : 'rgba(255,55,95,0.15)',
+                      color: project.is_active ? '#FFD60A' : '#FF375F',
+                      border: project.is_active ? '2px solid rgba(255,214,10,0.4)' : '2px solid rgba(255,55,95,0.4)'
+                    }}>
+                      {project.is_active ? (
+                        <><Hourglass size={10} strokeWidth={2.5} /> In Progress</>
+                      ) : 'Inactive'}
+                    </span>
+                  </div>
+                  <h3 style={{ 
+                    fontSize: '0.9rem', 
+                    fontWeight: 700, 
+                    color: '#fff', 
+                    marginBottom: 8,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis'
+                  }}>
+                    {project.name}
+                  </h3>
+                  {project.description && (
+                    <p style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)', marginBottom: 6, lineHeight: 1.3, minHeight: 'auto' }}>
+                      {project.description}
                     </p>
+                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 3,
+                      fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>
+                      <Users size={11} strokeWidth={2.5} /> {project.reviewers?.length || project.reviewer_count || project.member_count || 0} members
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 3,
+                      fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>
+                      <Calendar size={11} strokeWidth={2.5} />
+                      {new Date(project.created_at).toLocaleDateString()}
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 3,
+                      fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>
+                      <Clock size={11} strokeWidth={2.5} />
+                      {(new Date(project.updated_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', hour12: true})).replace(/\s?(am|pm)$/i, (match) => match.toUpperCase())}
+                    </span>
                   </div>
                 </div>
               </div>

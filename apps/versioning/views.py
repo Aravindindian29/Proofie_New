@@ -8,10 +8,11 @@ from django.http import HttpResponse, JsonResponse
 from django.conf import settings
 from django.contrib.auth.models import User
 import os
-from .models import Project, ProjectMember, CreativeAsset, FileVersion, VersionComment
+from .models import Project, ProjectMember, CreativeAsset, FileVersion, VersionComment, Folder
 from .serializers import (
     ProjectSerializer, ProjectMemberSerializer, CreativeAssetSerializer,
-    FileVersionSerializer, FileVersionUploadSerializer, VersionCommentSerializer
+    FileVersionSerializer, FileVersionUploadSerializer, VersionCommentSerializer,
+    FolderSerializer
 )
 
 
@@ -20,18 +21,48 @@ class ProjectViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
     parser_classes = (JSONParser, MultiPartParser, FormParser)
 
+    def get_serializer_context(self):
+        """Pass request context to serializer for building absolute URIs"""
+        context = super().get_serializer_context()
+        context['request'] = self.request
+        return context
+
     def get_queryset(self):
         user = self.request.user
         return Project.objects.filter(
             Q(owner=user) | Q(members__user=user)
-        ).distinct().prefetch_related('members')
+        ).distinct().prefetch_related('members', 'assets', 'assets__versions')
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
 
     def create(self, request, *args, **kwargs):
         try:
-            serializer = self.get_serializer(data=request.data)
+            # Handle folder creation if folder_name is provided
+            folder = None
+            folder_name = request.data.get('folder_name')
+            if folder_name and folder_name.strip():
+                # Get or create folder for this user
+                folder, created = Folder.objects.get_or_create(
+                    name=folder_name.strip(),
+                    owner=request.user,
+                    defaults={'is_active': True}
+                )
+            
+            # Check if folder_id is provided directly
+            folder_id = request.data.get('folder_id')
+            if folder_id and not folder:
+                try:
+                    folder = Folder.objects.get(id=folder_id, owner=request.user)
+                except Folder.DoesNotExist:
+                    pass
+            
+            # Prepare data for serializer
+            data = request.data.copy()
+            if folder:
+                data['folder_id'] = folder.id
+            
+            serializer = self.get_serializer(data=data)
             if not serializer.is_valid():
                 return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
             
@@ -187,13 +218,94 @@ class CreativeAssetViewSet(viewsets.ModelViewSet):
         try:
             print(f"CreativeAsset create request data: {request.data}")
             print(f"Request content type: {request.content_type}")
+            
+            # Get file type from request or determine from file
+            file_type = request.data.get('file_type')
+            
             serializer = self.get_serializer(data=request.data)
             if not serializer.is_valid():
                 print(f"CreativeAsset serializer errors: {serializer.errors}")
                 return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
             
             self.perform_create(serializer)
+            asset = serializer.instance
+            
+            # If file was uploaded, create FileVersion and update Project
+            if 'file' in request.FILES:
+                uploaded_file = request.FILES['file']
+                
+                # Determine file type from MIME type if not provided
+                if not file_type:
+                    mime_type = uploaded_file.content_type
+                    if mime_type:
+                        if 'pdf' in mime_type:
+                            file_type = 'pdf'
+                        elif 'image' in mime_type:
+                            file_type = 'image'
+                        elif 'video' in mime_type:
+                            file_type = 'video'
+                
+                # Update asset file_type
+                asset.file_type = file_type
+                asset.save(update_fields=['file_type'])
+                
+                # Create FileVersion
+                version = FileVersion.objects.create(
+                    asset=asset,
+                    version_number=1,
+                    file=uploaded_file,
+                    uploaded_by=request.user,
+                    change_notes='Initial upload',
+                    is_current=True,
+                    file_size=uploaded_file.size
+                )
+                
+                # Generate thumbnail synchronously to ensure it's available in response
+                if not version.thumbnail and version.file:
+                    try:
+                        from .thumbnail_utils import generate_thumbnail_for_asset
+                        import os
+                        file_path = version.file.path
+                        if os.path.exists(file_path):
+                            thumbnail_content = generate_thumbnail_for_asset(file_path, file_type)
+                            if thumbnail_content:
+                                version.thumbnail.save(
+                                    f"thumb_{os.path.basename(file_path)}.jpg",
+                                    thumbnail_content,
+                                    save=True
+                                )
+                                print(f"✅ Thumbnail generated synchronously for version {version.id}")
+                    except Exception as e:
+                        print(f"⚠️ Thumbnail generation failed: {e}")
+                
+                # Get the project from asset and refresh to get updated thumbnail_url
+                try:
+                    proj = asset.project
+                    if proj:
+                        proj.refresh_from_db()
+                        
+                        # Build file URL
+                        file_url = request.build_absolute_uri(f'/api/versioning/media/{version.file.name}')
+                        
+                        # Update the Project with file URL and type
+                        proj.update_asset_info(
+                            file_url=file_url,
+                            file_type=file_type,
+                            filename=version.file.name
+                        )
+                        
+                        print(f"Updated Project {proj.id} with file_url: {file_url}, file_type: {file_type}")
+                except Exception as proj_error:
+                    print(f"⚠️ Could not update project info: {proj_error}")
+            
             headers = self.get_success_headers(serializer.data)
+            
+            # Return the project data with thumbnail_url
+            if asset.project:
+                from .serializers import ProjectSerializer
+                project_serializer = ProjectSerializer(asset.project, context={'request': request})
+                return Response(project_serializer.data, status=status.HTTP_201_CREATED, headers=headers)
+            
             return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
         except Exception as e:
             print(f"CreativeAsset creation error: {str(e)}")
@@ -446,4 +558,26 @@ class FileVersionViewSet(viewsets.ReadOnlyModelViewSet):
         version = self.get_object()
         comments = version.comments.all()
         serializer = VersionCommentSerializer(comments, many=True)
+        return Response(serializer.data)
+
+
+class FolderViewSet(viewsets.ModelViewSet):
+    """ViewSet for managing folders"""
+    serializer_class = FolderSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get_queryset(self):
+        """Return folders owned by the current user"""
+        return Folder.objects.filter(owner=self.request.user, is_active=True)
+    
+    def perform_create(self, serializer):
+        """Set the owner to the current user when creating a folder"""
+        serializer.save(owner=self.request.user)
+    
+    @action(detail=True, methods=['get'])
+    def projects(self, request, pk=None):
+        """Get all projects in this folder"""
+        folder = self.get_object()
+        projects = folder.projects.all()
+        serializer = ProjectSerializer(projects, many=True, context={'request': request})
         return Response(serializer.data)
