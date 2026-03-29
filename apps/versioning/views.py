@@ -104,6 +104,14 @@ class ProjectViewSet(viewsets.ModelViewSet):
             })
         return Response({'users': user_list})
 
+    @action(detail=True, methods=['get'])
+    def assets(self, request, pk=None):
+        """Get all assets for this project"""
+        project = self.get_object()
+        assets = project.assets.all()
+        serializer = CreativeAssetSerializer(assets, many=True, context={'request': request})
+        return Response(serializer.data)
+
     @action(detail=False, methods=['get'])
     def check_username(self, request):
         username = request.GET.get('username', '').strip()
