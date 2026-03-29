@@ -5,14 +5,33 @@ import toast from 'react-hot-toast'
 import api from '../services/api'
 
 const getMediaUrl = (fileUrl) => {
+  console.log('🔗 getMediaUrl input:', fileUrl)
   if (!fileUrl) return null
-  if (fileUrl.includes('localhost:8000')) {
+  
+  // If it's already a full URL, return as-is
+  if (fileUrl.startsWith('http://localhost:8000/')) {
+    console.log('🔗 Using full URL:', fileUrl)
     return fileUrl
   }
-  if (fileUrl.startsWith('/media/')) {
-    return `http://localhost:8000/media${fileUrl.replace('/media', '')}`
+  
+  // If it's already the correct API path, add the domain
+  if (fileUrl.startsWith('/api/versioning/media/')) {
+    const url = `http://localhost:8000${fileUrl}`
+    console.log('🔗 Converting API path to full URL:', url)
+    return url
   }
-  return `http://localhost:8000/media${fileUrl.startsWith('/') ? '' : '/'}${fileUrl}`
+  
+  // Convert old /media/ paths to new API paths
+  if (fileUrl.startsWith('/media/')) {
+    const url = `http://localhost:8000/api/versioning/media${fileUrl.replace('/media', '')}`
+    console.log('🔗 Converting /media/ to API URL:', url)
+    return url
+  }
+  
+  // Default case - assume it's a relative path
+  const url = `http://localhost:8000/api/versioning/media${fileUrl.startsWith('/') ? '' : '/'}${fileUrl}`
+  console.log('🔗 Using default pattern:', url)
+  return url
 }
 
 const openAssetInNewTab = async (fileUrl, fileName, fileType) => {
@@ -375,16 +394,77 @@ function FileViewer() {
                 }}
               />
             ) : asset.file_type === 'pdf' ? (
-              <iframe
-                src={getMediaUrl(asset.current_version.file_url)}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  border: 'none'
-                }}
-                title={asset.name}
-                sandbox="allow-same-origin allow-scripts allow-forms"
-              />
+              (() => {
+                const pdfUrl = getMediaUrl(asset.current_version.file_url)
+                console.log('📄 PDF URL:', pdfUrl)
+                
+                // Chrome-specific: use embed tag instead of iframe
+                const isChrome = /Chrome/.test(navigator.userAgent) && /Google Inc/.test(navigator.vendor)
+                
+                if (isChrome) {
+                  console.log('🌐 Chrome detected - using embed tag')
+                  return (
+                    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}>
+                      <div style={{ padding: '10px', background: 'rgba(255,255,255,0.1)', borderBottom: '1px solid rgba(255,255,255,0.2)' }}>
+                        <button
+                          onClick={() => {
+                            console.log('🔗 Opening PDF in new tab:', pdfUrl)
+                            window.open(pdfUrl, '_blank')
+                          }}
+                          style={{
+                            padding: '8px 16px',
+                            background: '#0A84FF',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '6px',
+                            cursor: 'pointer',
+                            fontSize: '14px',
+                            marginRight: '10px'
+                          }}
+                        >
+                          📄 Open in New Tab
+                        </button>
+                        <span style={{ color: 'rgba(255,255,255,0.7)', fontSize: '12px' }}>
+                          If PDF doesn't load below, use the button above
+                        </span>
+                      </div>
+                      <div style={{ flex: 1, background: '#fff' }}>
+                        <embed
+                          src={pdfUrl}
+                          type="application/pdf"
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            border: 'none'
+                          }}
+                          title={asset.name}
+                          onError={(e) => {
+                            console.error('❌ PDF embed failed to load:', e)
+                            e.target.style.display = 'none'
+                          }}
+                          onLoad={() => {
+                            console.log('✅ PDF embed loaded successfully')
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )
+                }
+                
+                // Non-Chrome browsers: use iframe normally
+                return (
+                  <iframe
+                    src={pdfUrl}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      border: 'none'
+                    }}
+                    title={asset.name}
+                    sandbox="allow-same-origin allow-scripts allow-forms"
+                  />
+                )
+              })()
             ) : asset.file_type === 'video' ? (
               <video
                 controls

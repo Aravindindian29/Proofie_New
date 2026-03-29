@@ -8,16 +8,16 @@ import AssetViewer from '../components/AssetViewer'
 
 const getMediaUrl = (fileUrl) => {
   if (!fileUrl) return null
-  // Convert full URL to relative URL if it's from the same backend
   if (fileUrl.includes('localhost:8000')) {
-    return fileUrl.replace('http://localhost:8000', 'http://localhost:8000')
+    return fileUrl
   }
-  // If it's already a relative URL starting with /media/, return as is
-  if (fileUrl.startsWith('/media/')) {
+  if (fileUrl.startsWith('/api/versioning/media/')) {
     return `http://localhost:8000${fileUrl}`
   }
-  // Otherwise, assume it's a relative URL and prepend the backend URL
-  return `http://localhost:8000${fileUrl.startsWith('/') ? '' : '/'}${fileUrl}`
+  if (fileUrl.startsWith('/media/')) {
+    return `http://localhost:8000/api/versioning/media${fileUrl.replace('/media', '')}`
+  }
+  return `http://localhost:8000/api/versioning/media${fileUrl.startsWith('/') ? '' : '/'}${fileUrl}`
 }
 
 function AssetDetail() {

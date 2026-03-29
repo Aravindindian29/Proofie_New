@@ -54,7 +54,9 @@ class FileVersionSerializer(serializers.ModelSerializer):
     def get_file_url(self, obj):
         request = self.context.get('request')
         if obj.file and request:
-            return request.build_absolute_uri(obj.file.url)
+            # Use the chrome-fixed media URL pattern for better Chrome compatibility
+            file_path = obj.file.name  # Gets relative path like 'assets/2026/.../filename.pdf'
+            return request.build_absolute_uri(f'/api/versioning/media/{file_path}')
         return None
 
 

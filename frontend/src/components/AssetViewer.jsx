@@ -6,12 +6,15 @@ import api from '../services/api'
 const getMediaUrl = (fileUrl) => {
   if (!fileUrl) return null
   if (fileUrl.includes('localhost:8000')) {
-    return fileUrl.replace('http://localhost:8000', 'http://localhost:8000')
+    return fileUrl
   }
-  if (fileUrl.startsWith('/media/')) {
+  if (fileUrl.startsWith('/api/versioning/media/')) {
     return `http://localhost:8000${fileUrl}`
   }
-  return `http://localhost:8000${fileUrl.startsWith('/') ? '' : '/'}${fileUrl}`
+  if (fileUrl.startsWith('/media/')) {
+    return `http://localhost:8000/api/versioning/media${fileUrl.replace('/media', '')}`
+  }
+  return `http://localhost:8000/api/versioning/media${fileUrl.startsWith('/') ? '' : '/'}${fileUrl}`
 }
 
 function AssetViewer({ asset, version, onClose }) {
