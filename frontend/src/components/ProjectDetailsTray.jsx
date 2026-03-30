@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
-import { X, ChevronLeft, Link, Send, Download, MoreHorizontal, Eye, Users, Calendar, Clock, Hourglass, User } from 'lucide-react'
+import { X, ChevronLeft, Link, Send, Download, MoreHorizontal, Eye, Users, Calendar, Clock, Hourglass, User, Trash2 } from 'lucide-react'
 import api from '../services/api'
+import toast from 'react-hot-toast'
 
 const colors = [
   'linear-gradient(135deg,#0A84FF,#5E5CE6)',
@@ -543,21 +544,55 @@ function ProjectDetailsTray({ isOpen, onClose, project }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
                   {displayProject?.assets?.length > 0 ? (
                     displayProject.assets.map((asset, index) => (
-                      <div key={asset.id || index} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '0.85rem', color: '#fff', fontWeight: 600 }}>
-                          {displayProject?.name || 'Untitled Proof'}
-                        </span>
-                        <span style={{ 
-                          fontSize: '0.65rem', 
-                          color: 'rgba(255,255,255,0.6)', 
-                          fontWeight: 500,
-                          textTransform: 'uppercase',
-                          padding: '2px 6px',
-                          background: 'rgba(255,255,255,0.1)',
-                          borderRadius: '4px'
-                        }}>
-                          {asset.file_type || asset.fileType || '—'}
-                        </span>
+                      <div key={asset.id || index} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <span style={{ fontSize: '0.85rem', color: '#fff', fontWeight: 600 }}>
+                            {asset.name || displayProject?.name || 'Untitled Proof'}
+                          </span>
+                          <span style={{ 
+                            fontSize: '0.65rem', 
+                            color: 'rgba(255,255,255,0.6)', 
+                            fontWeight: 500,
+                            textTransform: 'uppercase',
+                            padding: '2px 6px',
+                            background: 'rgba(255,255,255,0.1)',
+                            borderRadius: '4px'
+                          }}>
+                            {asset.file_type || asset.fileType || '—'}
+                          </span>
+                        </div>
+                        <button
+                          onClick={async (e) => {
+                            e.stopPropagation()
+                            if (!confirm(`Delete "${asset.name || 'this asset'}"? This action cannot be undone.`)) return
+                            try {
+                              await api.delete(`/versioning/assets/${asset.id}/`)
+                              toast.success('Asset deleted successfully')
+                              fetchProjectAssets()
+                            } catch (error) {
+                              toast.error('Failed to delete asset: ' + (error.response?.data?.error || error.message))
+                            }
+                          }}
+                          style={{
+                            padding: '4px 8px',
+                            background: '#EF4444',
+                            border: 'none',
+                            borderRadius: 6,
+                            color: '#fff',
+                            cursor: 'pointer',
+                            fontSize: '0.7rem',
+                            fontWeight: 600,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            transition: 'all 0.2s'
+                          }}
+                          onMouseEnter={e => e.currentTarget.style.background='#DC2626'}
+                          onMouseLeave={e => e.currentTarget.style.background='#EF4444'}
+                        >
+                          <Trash2 size={12} />
+                          Delete
+                        </button>
                       </div>
                     ))
                   ) : (

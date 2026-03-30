@@ -17,7 +17,15 @@ class EmailVerification(models.Model):
 
 
 class UserProfile(models.Model):
+    ROLE_CHOICES = [
+        ('admin', 'Admin'),
+        ('manager', 'Manager'),
+        ('approver', 'Approver'),
+        ('lite_user', 'Lite User'),
+    ]
+    
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='lite_user')
     avatar = models.ImageField(upload_to='avatars/%Y/%m/%d/', blank=True, null=True)
     bio = models.TextField(blank=True)
     phone = models.CharField(max_length=20, blank=True)

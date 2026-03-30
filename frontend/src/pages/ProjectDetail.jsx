@@ -434,7 +434,7 @@ function ProjectDetail() {
                 onMouseEnter={e => e.currentTarget.style.background='rgba(255,255,255,0.08)'}
                 onMouseLeave={e => e.currentTarget.style.background='rgba(255,255,255,0.04)'}
               >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 16, flex: 1 }}>
                     <div style={{ width: 80, height: 80, borderRadius: 12, overflow: 'hidden',
                       background: 'rgba(10,132,255,0.15)', border: '1px solid rgba(10,132,255,0.25)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -546,7 +546,37 @@ function ProjectDetail() {
                       </p>
                     </div>
                   </div>
-                  <span className="badge badge-primary">{asset.file_type}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span className="badge badge-primary">{asset.file_type}</span>
+                    <button
+                      onClick={async (e) => {
+                        e.stopPropagation()
+                        if (!confirm(`Delete "${asset.name}"? This action cannot be undone.`)) return
+                        try {
+                          await api.delete(`/versioning/assets/${asset.id}/`)
+                          toast.success('Asset deleted successfully')
+                          fetchProjectData()
+                        } catch (error) {
+                          toast.error('Failed to delete asset: ' + (error.response?.data?.error || error.message))
+                        }
+                      }}
+                      style={{
+                        padding: '8px 12px',
+                        background: '#EF4444',
+                        border: 'none',
+                        borderRadius: 8,
+                        color: '#fff',
+                        cursor: 'pointer',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        transition: 'all 0.2s'
+                      }}
+                      onMouseEnter={e => e.currentTarget.style.background='#DC2626'}
+                      onMouseLeave={e => e.currentTarget.style.background='#EF4444'}
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

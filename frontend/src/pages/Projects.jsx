@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react'
 import CrushLoader from '../components/CrushLoader'
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
-import { Plus, FolderOpen, Users, Calendar, Clock, Hourglass } from 'lucide-react'
+import { Plus, FolderOpen, Users, Calendar, Clock, Hourglass, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
+import { useAuthStore } from '../stores/authStore'
 import ProjectDetailsTray from '../components/ProjectDetailsTray'
 import CreateProofModal from '../components/CreateProofModal'
 
@@ -17,12 +18,14 @@ const colors = [
 ]
 
 function Projects() {
+  const { user } = useAuthStore()
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
   const [selectedProject, setSelectedProject] = useState(null)
   const [isTrayOpen, setIsTrayOpen] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
+  const [currentUser, setCurrentUser] = useState(null)
   const navigate = useNavigate()
   const location = useLocation()
   const itemsPerPage = 7 // 7 projects + 1 create card = 8 total
@@ -62,6 +65,15 @@ function Projects() {
     navigate('/proofs', { replace: true })
   }
 
+  const fetchCurrentUser = async () => {
+    try {
+      const response = await api.get('/accounts/users/me/')
+      setCurrentUser(response.data)
+    } catch (error) {
+      console.error('Failed to fetch current user:', error)
+    }
+  }
+
   const fetchProjects = async () => {
     try {
       const response = await api.get('/versioning/projects/')
@@ -76,7 +88,10 @@ function Projects() {
     finally { setLoading(false) }
   }
 
-  useEffect(() => { fetchProjects() }, [])
+  useEffect(() => { 
+    fetchCurrentUser()
+    fetchProjects() 
+  }, [])
 
   useEffect(() => { 
     console.log('isTrayOpen changed to:', isTrayOpen)
@@ -164,6 +179,55 @@ function Projects() {
                 position: 'relative',
                 overflow: 'hidden'
               }}>
+                {/* Delete Button - Manager Only */}
+                {currentUser && (currentUser.profile?.role === 'manager' || currentUser.profile?.role === 'admin') && (
+                  <button
+                    onClick={async (e) => {
+                      e.stopPropagation()
+                      console.log('Delete clicked - Project:', project.name)
+                      console.log('Project owner:', project.owner)
+                      console.log('Current user:', currentUser)
+                      
+                      // Check ownership
+                      const isOwner = project.owner?.id === currentUser.id || project.owner?.username === currentUser.username
+                      if (!isOwner) {
+                        toast.error('You can only delete proofs you created')
+                        return
+                      }
+                      
+                      if (!confirm(`Delete proof "${project.name}"? This will delete all assets and cannot be undone.`)) return
+                      try {
+                        await api.delete(`/versioning/projects/${project.id}/`)
+                        toast.success('Proof deleted successfully')
+                        fetchProjects()
+                      } catch (error) {
+                        toast.error('Failed to delete proof: ' + (error.response?.data?.error || error.message))
+                      }
+                    }}
+                    style={{
+                      position: 'absolute',
+                      top: '8px',
+                      right: '8px',
+                      padding: '6px',
+                      background: 'rgba(239, 68, 68, 0.9)',
+                      border: 'none',
+                      borderRadius: 6,
+                      color: '#fff',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      transition: 'all 0.2s',
+                      zIndex: 10,
+                      backdropFilter: 'blur(4px)'
+                    }}
+                    onMouseEnter={e => e.currentTarget.style.background='rgba(220, 38, 38, 0.95)'}
+                    onMouseLeave={e => e.currentTarget.style.background='rgba(239, 68, 68, 0.9)'}
+                    title="Delete Proof"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                )}
                 {project.thumbnail_url ? (
                   <img 
                     src={project.thumbnail_url} 

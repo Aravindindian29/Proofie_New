@@ -49,17 +49,19 @@ class WorkflowStageApprover(models.Model):
 
 class ReviewCycle(models.Model):
     STATUS_CHOICES = [
-        ('draft', 'Draft'),
+        ('not_started', 'Not Started'),
         ('in_progress', 'In Progress'),
-        ('completed', 'Completed'),
+        ('approved', 'Approved'),
+        ('approved_with_changes', 'Approved with Changes'),
         ('rejected', 'Rejected'),
     ]
 
     asset = models.ForeignKey(CreativeAsset, on_delete=models.CASCADE, related_name='review_cycles')
     template = models.ForeignKey(WorkflowTemplate, on_delete=models.SET_NULL, null=True)
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='draft')
+    status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='not_started')
     current_stage = models.ForeignKey(WorkflowStage, on_delete=models.SET_NULL, null=True, blank=True)
     
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='created_reviews')
     initiated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='initiated_reviews')
     initiated_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
@@ -71,6 +73,82 @@ class ReviewCycle(models.Model):
 
     def __str__(self):
         return f"Review - {self.asset.name}"
+
+
+class ApprovalGroup(models.Model):
+    STATUS_CHOICES = [
+        ('locked', 'Locked'),
+        ('unlocked', 'Unlocked'),
+        ('in_progress', 'In Progress'),
+        ('completed', 'Completed'),
+    ]
+    
+    DECISION_CHOICES = [
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('approved_with_changes', 'Approved with Changes'),
+        ('rejected', 'Rejected'),
+    ]
+    
+    SOCD_CHOICES = [
+        ('sent', 'Sent'),
+        ('open', 'Open'),
+        ('commented', 'Comment Made'),
+        ('decision_made', 'Decision Made'),
+    ]
+    
+    review_cycle = models.ForeignKey(ReviewCycle, on_delete=models.CASCADE, related_name='groups')
+    stage = models.ForeignKey(WorkflowStage, on_delete=models.CASCADE)
+    name = models.CharField(max_length=255)
+    order = models.PositiveIntegerField()
+    
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='locked')
+    group_decision = models.CharField(max_length=30, choices=DECISION_CHOICES, default='pending')
+    socd_status = models.CharField(max_length=20, choices=SOCD_CHOICES, default='sent')
+    
+    unlocked_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    
+    class Meta:
+        ordering = ['order']
+        unique_together = ('review_cycle', 'order')
+    
+    def __str__(self):
+        return f"{self.name} - {self.review_cycle.asset.name}"
+
+
+class GroupMember(models.Model):
+    SOCD_STATUS_CHOICES = [
+        ('sent', 'Sent'),
+        ('open', 'Open'),
+        ('commented', 'Comment Made'),
+        ('decision_made', 'Decision Made'),
+    ]
+    
+    DECISION_CHOICES = [
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('changes_requested', 'Changes Requested'),
+        ('rejected', 'Rejected'),
+    ]
+    
+    group = models.ForeignKey(ApprovalGroup, on_delete=models.CASCADE, related_name='members')
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    
+    socd_status = models.CharField(max_length=20, choices=SOCD_STATUS_CHOICES, default='sent')
+    decision = models.CharField(max_length=20, choices=DECISION_CHOICES, default='pending')
+    feedback = models.TextField(blank=True)
+    
+    sent_at = models.DateTimeField(auto_now_add=True)
+    opened_at = models.DateTimeField(null=True, blank=True)
+    commented_at = models.DateTimeField(null=True, blank=True)
+    decision_made_at = models.DateTimeField(null=True, blank=True)
+    
+    class Meta:
+        unique_together = ('group', 'user')
+    
+    def __str__(self):
+        return f"{self.user.username} - {self.group.name}"
 
 
 class StageApproval(models.Model):

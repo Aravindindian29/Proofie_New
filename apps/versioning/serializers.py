@@ -124,10 +124,11 @@ class CreativeAssetSerializer(serializers.ModelSerializer):
     current_version = serializers.SerializerMethodField()
     version_count = serializers.SerializerMethodField()
     thumbnail_url = serializers.SerializerMethodField()
+    review_cycles = serializers.SerializerMethodField()
 
     class Meta:
         model = CreativeAsset
-        fields = ['id', 'name', 'description', 'file_type', 'project', 'created_by', 'created_at', 'updated_at', 'is_archived', 'versions', 'current_version', 'version_count', 'thumbnail_url']
+        fields = ['id', 'name', 'description', 'file_type', 'project', 'created_by', 'created_at', 'updated_at', 'is_archived', 'versions', 'current_version', 'version_count', 'thumbnail_url', 'review_cycles']
 
     def get_current_version(self, obj):
         current = obj.versions.filter(is_current=True).first()
@@ -150,6 +151,23 @@ class CreativeAssetSerializer(serializers.ModelSerializer):
             else:
                 return f'http://localhost:8000/api/versioning/media/{current.thumbnail.name}'
         return None
+    
+    def get_review_cycles(self, obj):
+        """Get review cycles for this asset"""
+        try:
+            from apps.workflows.models import ReviewCycle
+            cycles = ReviewCycle.objects.filter(asset=obj).order_by('-initiated_at')
+            return [{
+                'id': cycle.id,
+                'status': cycle.status,
+                'initiated_at': cycle.initiated_at,
+                'created_by': {
+                    'id': cycle.created_by.id if cycle.created_by else None,
+                    'username': cycle.created_by.username if cycle.created_by else None
+                }
+            } for cycle in cycles]
+        except Exception as e:
+            return []
 
 
 class FileVersionUploadSerializer(serializers.ModelSerializer):

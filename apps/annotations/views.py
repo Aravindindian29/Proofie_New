@@ -14,22 +14,23 @@ class AnnotationViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        version_id = self.request.query_params.get('version_id')
+        # Accept both 'version' and 'version_id' for backward compatibility
+        version_id = self.request.query_params.get('version') or self.request.query_params.get('version_id')
         
         if version_id:
             return Annotation.objects.filter(
                 version_id=version_id,
                 version__asset__project__members__user=user
-            ) | Annotation.objects.filter(
+            ).distinct() | Annotation.objects.filter(
                 version_id=version_id,
                 version__asset__project__owner=user
-            )
+            ).distinct()
         
         return Annotation.objects.filter(
             version__asset__project__owner=user
-        ) | Annotation.objects.filter(
+        ).distinct() | Annotation.objects.filter(
             version__asset__project__members__user=user
-        )
+        ).distinct()
 
     def get_serializer_class(self):
         if self.action == 'create':

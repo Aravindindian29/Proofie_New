@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, X } from 'lucide-react'
+import { ArrowLeft, X, Workflow, CheckCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
 import PDFViewer from '../components/PDFViewer'
 import CommentSidebar from '../components/CommentSidebar'
 import PDFAnnotationLayer from '../components/PDFAnnotationLayer'
+import WorkflowPanel from '../components/workflow/WorkflowPanel'
+import DecisionModal from '../components/workflow/DecisionModal'
+import DeleteProofButton from '../components/workflow/DeleteProofButton'
 
 const getMediaUrl = (fileUrl) => {
   console.log('🔗 getMediaUrl input:', fileUrl)
@@ -49,6 +52,11 @@ function FileViewer() {
   const [commentMode, setCommentMode] = useState(false)
   const [showNavigationLine, setShowNavigationLine] = useState(false)
   const [navigationTarget, setNavigationTarget] = useState(null)
+  const [showWorkflow, setShowWorkflow] = useState(false)
+  const [showDecisionModal, setShowDecisionModal] = useState(false)
+  const [reviewCycleId, setReviewCycleId] = useState(null)
+  const [currentUser, setCurrentUser] = useState(null)
+  const [myMember, setMyMember] = useState(null)
   const pdfViewerRef = React.useRef(null)
 
   useEffect(() => {
@@ -57,7 +65,45 @@ function FileViewer() {
     console.log('ID length:', id.length)
     console.log('ID contains special chars:', /[^a-zA-Z0-9_-]/.test(id))
     fetchAssetData()
+    fetchCurrentUser()
   }, [id])
+
+  // Auto-track view when review cycle is available
+  useEffect(() => {
+    if (reviewCycleId) {
+      trackView()
+      fetchMyStatus()
+    }
+  }, [reviewCycleId])
+
+  const fetchCurrentUser = async () => {
+    try {
+      const response = await api.get('/accounts/users/me/')
+      setCurrentUser(response.data)
+    } catch (error) {
+      console.error('Failed to fetch current user:', error)
+    }
+  }
+
+  const trackView = async () => {
+    try {
+      await api.post(`/workflows/review-cycles/${reviewCycleId}/track_view/`)
+      console.log('View tracked successfully')
+    } catch (error) {
+      console.error('Failed to track view:', error)
+    }
+  }
+
+  const fetchMyStatus = async () => {
+    try {
+      const response = await api.get(`/workflows/review-cycles/${reviewCycleId}/my_status/`)
+      if (response.data.is_member) {
+        setMyMember(response.data.member)
+      }
+    } catch (error) {
+      console.error('Failed to fetch my status:', error)
+    }
+  }
 
   const fetchAssetData = async () => {
     try {
@@ -95,6 +141,13 @@ function FileViewer() {
       }
       
       setAsset(response.data)
+      
+      // Check if asset has an active review cycle
+      if (response.data?.review_cycles && response.data.review_cycles.length > 0) {
+        // Get the most recent review cycle
+        const activeReview = response.data.review_cycles[0]
+        setReviewCycleId(activeReview.id)
+      }
       
       // Fetch annotations if it's a PDF
       if (response.data?.file_type === 'pdf' && response.data?.current_version?.id) {
@@ -350,26 +403,124 @@ function FileViewer() {
             </div>
           </div>
           
-          {asset.file_type === 'pdf' && (
-            <button
-              onClick={() => setCommentMode(!commentMode)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '8px 16px',
-                background: commentMode ? '#0A84FF' : 'rgba(255,255,255,0.1)',
-                border: commentMode ? 'none' : '1px solid rgba(255,255,255,0.2)',
-                borderRadius: 6,
-                color: '#fff',
-                cursor: 'pointer',
-                fontSize: '0.85rem',
-                fontWeight: 500
-              }}
-            >
-              {commentMode ? '✓ Comment Mode' : '💬 Add Comment'}
-            </button>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {asset.file_type === 'pdf' && (
+              <button
+                onClick={() => setCommentMode(!commentMode)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 16px',
+                  background: commentMode ? '#0A84FF' : 'rgba(255,255,255,0.1)',
+                  border: commentMode ? 'none' : '1px solid rgba(255,255,255,0.2)',
+                  borderRadius: 6,
+                  color: '#fff',
+                  cursor: 'pointer',
+                  fontSize: '0.85rem',
+                  fontWeight: 500
+                }}
+              >
+                {commentMode ? '✓ Comment Mode' : '💬 Add Comment'}
+              </button>
+            )}
+            
+            {myMember && myMember.decision === 'pending' && (
+              <button
+                onClick={() => setShowDecisionModal(true)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 16px',
+                  background: '#10B981',
+                  border: 'none',
+                  borderRadius: 6,
+                  color: '#fff',
+                  cursor: 'pointer',
+                  fontSize: '0.85rem',
+                  fontWeight: 500
+                }}
+              >
+                <CheckCircle size={16} />
+                Make Decision
+              </button>
+            )}
+            
+            {reviewCycleId ? (
+              <button
+                onClick={() => setShowWorkflow(!showWorkflow)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 16px',
+                  background: showWorkflow ? '#0A84FF' : 'rgba(255,255,255,0.1)',
+                  border: showWorkflow ? 'none' : '1px solid rgba(255,255,255,0.2)',
+                  borderRadius: 6,
+                  color: '#fff',
+                  cursor: 'pointer',
+                  fontSize: '0.85rem',
+                  fontWeight: 500
+                }}
+              >
+                <Workflow size={16} />
+                {showWorkflow ? 'Hide Workflow' : 'Show Workflow'}
+              </button>
+            ) : (
+              currentUser?.profile?.role === 'manager' || currentUser?.profile?.role === 'admin' ? (
+                <button
+                  onClick={() => alert('Create Workflow feature - Navigate to workflow creation page')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '8px 16px',
+                    background: 'rgba(16, 185, 129, 0.2)',
+                    border: '1px solid rgba(16, 185, 129, 0.5)',
+                    borderRadius: 6,
+                    color: '#10B981',
+                    cursor: 'pointer',
+                    fontSize: '0.85rem',
+                    fontWeight: 500
+                  }}
+                >
+                  <Workflow size={16} />
+                  Create Workflow
+                </button>
+              ) : null
+            )}
+            
+            {currentUser && (currentUser.profile?.role === 'manager' || currentUser.profile?.role === 'admin') && (
+              <button
+                onClick={async () => {
+                  if (!confirm('Delete this proof? This action cannot be undone.')) return
+                  try {
+                    await api.delete(`/versioning/assets/${id}/`)
+                    alert('Proof deleted successfully')
+                    navigate('/proofs')
+                  } catch (error) {
+                    alert('Failed to delete proof: ' + (error.response?.data?.error || error.message))
+                  }
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 16px',
+                  background: '#EF4444',
+                  border: 'none',
+                  borderRadius: 6,
+                  color: '#fff',
+                  cursor: 'pointer',
+                  fontSize: '0.85rem',
+                  fontWeight: 500
+                }}
+              >
+                Delete Proof
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -508,6 +659,30 @@ function FileViewer() {
           )
         })()}
       </div>
+
+      {/* Workflow Panel */}
+      {reviewCycleId && (
+        <WorkflowPanel
+          reviewCycleId={reviewCycleId}
+          isOpen={showWorkflow}
+          onClose={() => setShowWorkflow(false)}
+          currentUser={currentUser}
+        />
+      )}
+
+      {/* Decision Modal */}
+      {reviewCycleId && (
+        <DecisionModal
+          isOpen={showDecisionModal}
+          onClose={() => setShowDecisionModal(false)}
+          reviewCycleId={reviewCycleId}
+          myMember={myMember}
+          onDecisionSuccess={() => {
+            setShowDecisionModal(false)
+            fetchMyStatus()
+          }}
+        />
+      )}
     </div>
   )
 }
