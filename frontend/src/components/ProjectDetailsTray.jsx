@@ -327,18 +327,26 @@ function ProjectDetailsTray({ isOpen, onClose, project }) {
               }}
             >
               {/* Thumbnail Preview Area Only - No Content Section */}
-              <div style={{
-                width: '100%',
-                height: '160px',
-                background: displayProject?.thumbnail_url ? 'transparent' : colors[0],
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                position: 'relative',
-                overflow: 'hidden'
-              }}>
+              <div 
+                style={{
+                  width: '100%',
+                  height: '160px',
+                  background: displayProject?.thumbnail_url ? 'transparent' : colors[0],
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  cursor: firstAsset ? 'pointer' : 'default'
+                }}
+                onClick={() => {
+                  if (firstAsset) {
+                    window.open(`/files/${firstAsset.id}`, '_blank')
+                  }
+                }}
+              >
                 {displayProject?.thumbnail_url ? (
                   <img 
                     src={displayProject.thumbnail_url} 

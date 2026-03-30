@@ -4,6 +4,8 @@ import { ArrowLeft, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
 import PDFViewer from '../components/PDFViewer'
+import CommentSidebar from '../components/CommentSidebar'
+import PDFAnnotationLayer from '../components/PDFAnnotationLayer'
 
 const getMediaUrl = (fileUrl) => {
   console.log('🔗 getMediaUrl input:', fileUrl)
@@ -41,6 +43,13 @@ function FileViewer() {
   const [asset, setAsset] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [annotations, setAnnotations] = useState([])
+  const [currentPage, setCurrentPage] = useState(1)
+  const [activeCommentId, setActiveCommentId] = useState(null)
+  const [commentMode, setCommentMode] = useState(false)
+  const [showNavigationLine, setShowNavigationLine] = useState(false)
+  const [navigationTarget, setNavigationTarget] = useState(null)
+  const pdfViewerRef = React.useRef(null)
 
   useEffect(() => {
     console.log('FileViewer loaded with ID:', id)
@@ -87,6 +96,11 @@ function FileViewer() {
       
       setAsset(response.data)
       
+      // Fetch annotations if it's a PDF
+      if (response.data?.file_type === 'pdf' && response.data?.current_version?.id) {
+        fetchAnnotations(response.data.current_version.id)
+      }
+      
     } catch (error) {
       console.error('Error fetching asset:', error)
       console.error('Error details:', {
@@ -112,6 +126,68 @@ function FileViewer() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const fetchAnnotations = async (versionId) => {
+    try {
+      const response = await api.get(`/annotations/?version=${versionId}`)
+      setAnnotations(response.data.results || response.data || [])
+    } catch (error) {
+      console.error('Failed to fetch annotations:', error)
+    }
+  }
+
+  const handleAddAnnotation = async ({ x, y, page, content }) => {
+    try {
+      await api.post('/annotations/', {
+        version: asset.current_version.id,
+        annotation_type: 'comment',
+        x_coordinate: x,
+        y_coordinate: y,
+        page_number: page,
+        content: content,
+        color: '#FF0000'
+      })
+      
+      toast.success('Comment added successfully')
+      fetchAnnotations(asset.current_version.id)
+    } catch (error) {
+      console.error('Failed to add annotation:', error)
+      toast.error('Failed to add comment')
+    }
+  }
+
+  const handleCommentClick = (annotation) => {
+    console.log('Comment clicked:', annotation)
+    console.log('Current page:', currentPage, 'Target page:', annotation.page_number)
+    console.log('pdfViewerRef.current:', pdfViewerRef.current)
+    
+    setActiveCommentId(annotation.id)
+    setNavigationTarget({ x: annotation.x_coordinate, y: annotation.y_coordinate })
+    setShowNavigationLine(true)
+    
+    // Jump to the page using PDF viewer's navigation
+    if (pdfViewerRef.current) {
+      console.log('Calling jumpToPage with:', annotation.page_number)
+      pdfViewerRef.current.jumpToPage(annotation.page_number)
+    } else {
+      console.error('pdfViewerRef.current is null - cannot jump to page')
+    }
+    
+    // Scroll to the marker location and hide navigation line after animation
+    setTimeout(() => {
+      const markerElement = document.querySelector(`[data-annotation-id="${annotation.id}"]`)
+      console.log('Looking for marker with ID:', annotation.id, 'Found:', markerElement)
+      if (markerElement) {
+        markerElement.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
+      
+      // Hide navigation line after 2 seconds
+      setTimeout(() => {
+        setShowNavigationLine(false)
+        setNavigationTarget(null)
+      }, 2000)
+    }, 800)
   }
 
   if (loading) {
@@ -227,64 +303,81 @@ function FileViewer() {
   return (
     <div style={{ height: '100vh', background: '#000', display: 'flex', flexDirection: 'column' }}>
       {/* Header */}
-      <div style={{ 
-        display: 'flex', 
-        alignItems: 'center', 
-        justifyContent: 'space-between',
-        padding: '8px 16px',
-        background: 'rgba(255,255,255,0.05)',
+      <div style={{
+        padding: '12px 16px',
+        background: '#000',
         borderBottom: '1px solid rgba(255,255,255,0.1)'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button
-            onClick={() => {
-              // Try to go back in history, but if that fails, close the window
-              if (window.history.length > 1) {
-                navigate(-1)
-              } else {
-                // Try to close the window
-                window.close()
-                // If closing doesn't work (browser restriction), navigate to projects
-                setTimeout(() => {
-                  window.location.href = '/proofs'
-                }, 100)
-              }
-            }}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '6px 12px',
-              background: 'rgba(255,255,255,0.1)',
-              border: '1px solid rgba(255,255,255,0.2)',
-              borderRadius: 6,
-              color: '#fff',
-              cursor: 'pointer',
-              textDecoration: 'none',
-              fontSize: '0.85rem'
-            }}
-          >
-            <ArrowLeft size={14} />
-          </button>
-          <div>
-            <h1 style={{ fontSize: '1rem', fontWeight: 600, color: '#fff', margin: 0 }}>
-              {asset.name}
-            </h1>
-            <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.6)', margin: 0 }}>
-              {asset.file_type.toUpperCase()}
-            </p>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button
+              onClick={() => {
+                // Try to go back in history, but if that fails, close the window
+                if (window.history.length > 1) {
+                  navigate(-1)
+                } else {
+                  // Try to close the window
+                  window.close()
+                  // If closing doesn't work (browser restriction), navigate to projects
+                  setTimeout(() => {
+                    window.location.href = '/proofs'
+                  }, 100)
+                }
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '6px 12px',
+                background: 'rgba(255,255,255,0.1)',
+                border: '1px solid rgba(255,255,255,0.2)',
+                borderRadius: 6,
+                color: '#fff',
+                cursor: 'pointer',
+                textDecoration: 'none',
+                fontSize: '0.85rem'
+              }}
+            >
+              <ArrowLeft size={14} />
+            </button>
+            <div>
+              <h1 style={{ fontSize: '1rem', fontWeight: 600, color: '#fff', margin: 0 }}>
+                {asset.name}
+              </h1>
+              <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.6)', margin: 0 }}>
+                {asset.file_type.toUpperCase()}
+              </p>
+            </div>
           </div>
+          
+          {asset.file_type === 'pdf' && (
+            <button
+              onClick={() => setCommentMode(!commentMode)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '8px 16px',
+                background: commentMode ? '#0A84FF' : 'rgba(255,255,255,0.1)',
+                border: commentMode ? 'none' : '1px solid rgba(255,255,255,0.2)',
+                borderRadius: 6,
+                color: '#fff',
+                cursor: 'pointer',
+                fontSize: '0.85rem',
+                fontWeight: 500
+              }}
+            >
+              {commentMode ? '✓ Comment Mode' : '💬 Add Comment'}
+            </button>
+          )}
         </div>
       </div>
 
       {/* Main Content */}
       <div style={{ 
         flex: 1, 
-        display: 'flex', 
-        alignItems: 'center', 
-        justifyContent: 'center',
+        display: 'flex',
         background: '#111',
-        position: 'relative',
         overflow: 'hidden'
       }}>
         {(() => {
@@ -297,73 +390,121 @@ function FileViewer() {
           if (!fileUrl) {
             console.error('❌ No file URL found in asset data')
             return (
-              <div style={{ textAlign: 'center', color: '#fff' }}>
-                <div style={{ fontSize: '3rem', marginBottom: 16 }}>📄</div>
-                <h2 style={{ fontSize: '1.5rem', marginBottom: 8 }}>No File Available</h2>
-                <p style={{ fontSize: '1rem', color: 'rgba(255,255,255,0.7)' }}>
-                  This asset doesn't have a file uploaded yet.
-                </p>
-                <pre style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.5)', marginTop: 16, textAlign: 'left', maxWidth: 600, margin: '16px auto' }}>
-                  Debug: {JSON.stringify({ 
-                    has_current_version: !!asset.current_version,
-                    file_type: asset.file_type,
-                    current_version_keys: asset.current_version ? Object.keys(asset.current_version) : []
-                  }, null, 2)}
-                </pre>
+              <div style={{ 
+                flex: 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                textAlign: 'center', 
+                color: '#fff' 
+              }}>
+                <div>
+                  <div style={{ fontSize: '3rem', marginBottom: 16 }}>📄</div>
+                  <h2 style={{ fontSize: '1.5rem', marginBottom: 8 }}>No File Available</h2>
+                  <p style={{ fontSize: '1rem', color: 'rgba(255,255,255,0.7)' }}>
+                    This asset doesn't have a file uploaded yet.
+                  </p>
+                </div>
               </div>
             )
           }
           
+          if (asset.file_type === 'pdf') {
+            return (
+              <>
+                {/* PDF Viewer with Annotation Layer */}
+                <div style={{ 
+                  flex: 1, 
+                  position: 'relative',
+                  overflow: 'hidden'
+                }}>
+                  <div style={{ 
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    height: '100%'
+                  }}>
+                    <PDFViewer 
+                      ref={pdfViewerRef}
+                      fileUrl={getMediaUrl(fileUrl)} 
+                      fileName={asset.name}
+                      onPageChange={setCurrentPage}
+                    />
+                  </div>
+                  <PDFAnnotationLayer
+                    annotations={annotations}
+                    currentPage={currentPage}
+                    onAddAnnotation={handleAddAnnotation}
+                    onCommentClick={handleCommentClick}
+                    activeCommentId={activeCommentId}
+                    isEnabled={commentMode}
+                    showNavigationLine={showNavigationLine}
+                    navigationTarget={navigationTarget}
+                  />
+                </div>
+                
+                {/* Comment Sidebar */}
+                <CommentSidebar
+                  versionId={asset.current_version?.id}
+                  currentPage={currentPage}
+                  onCommentClick={handleCommentClick}
+                  activeCommentId={activeCommentId}
+                />
+              </>
+            )
+          }
+          
           return (
-          <>
-            {asset.file_type === 'image' ? (
-              <img 
-                src={getMediaUrl(fileUrl)} 
-                alt={asset.name}
-                style={{
-                  maxWidth: '100%',
-                  maxHeight: '100%',
-                  objectFit: 'contain'
-                }}
-              />
-            ) : asset.file_type === 'pdf' ? (
-              <PDFViewer 
-                fileUrl={getMediaUrl(fileUrl)} 
-                fileName={asset.name}
-              />
-            ) : asset.file_type === 'video' ? (
-              <video
-                controls
-                style={{
-                  maxWidth: '100%',
-                  maxHeight: '100%'
-                }}
-              >
-                <source src={getMediaUrl(fileUrl)} type="video/mp4" />
-                Your browser does not support the video tag.
-              </video>
-            ) : (
-              <div style={{ textAlign: 'center', color: '#fff' }}>
-                <div style={{ fontSize: '3rem', marginBottom: 16 }}>📄</div>
-                <p>Preview not available for this file type</p>
-                <button
-                  onClick={() => window.open(getMediaUrl(fileUrl), '_blank')}
+            <div style={{ 
+              flex: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}>
+              {asset.file_type === 'image' ? (
+                <img 
+                  src={getMediaUrl(fileUrl)} 
+                  alt={asset.name}
                   style={{
-                    display: 'inline-block',
-                    marginTop: 16,
-                    padding: '8px 16px',
-                    background: '#0A84FF',
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: 6,
-                    cursor: 'pointer'
+                    maxWidth: '100%',
+                    maxHeight: '100%',
+                    objectFit: 'contain'
+                  }}
+                />
+              ) : asset.file_type === 'video' ? (
+                <video
+                  controls
+                  style={{
+                    maxWidth: '100%',
+                    maxHeight: '100%'
                   }}
                 >
-                  Open in New Tab
-                </button>
-              </div>
-            )}
-          </>
+                  <source src={getMediaUrl(fileUrl)} type="video/mp4" />
+                  Your browser does not support the video tag.
+                </video>
+              ) : (
+                <div style={{ textAlign: 'center', color: '#fff' }}>
+                  <div style={{ fontSize: '3rem', marginBottom: 16 }}>📄</div>
+                  <p>Preview not available for this file type</p>
+                  <button
+                    onClick={() => window.open(getMediaUrl(fileUrl), '_blank')}
+                    style={{
+                      display: 'inline-block',
+                      marginTop: 16,
+                      padding: '8px 16px',
+                      background: '#0A84FF',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: 6,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Open in New Tab
+                  </button>
+                </div>
+              )}
+            </div>
           )
         })()}
       </div>
