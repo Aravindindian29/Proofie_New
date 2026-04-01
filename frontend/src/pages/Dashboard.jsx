@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react'
 import CrushLoader from '../components/CrushLoader'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { FolderOpen, FileText, CheckCircle, Clock, ArrowRight, Plus, Users, Calendar, Hourglass } from 'lucide-react'
+import { FolderOpen, FileText, CheckCircle, Clock, ArrowRight, Plus, Users, Calendar, Hourglass, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
 import { useAuthStore } from '../stores/authStore'
 import ProjectDetailsTray from '../components/ProjectDetailsTray'
 import CreateProofModal from '../components/CreateProofModal'
+import DeleteConfirmationModal from '../components/DeleteConfirmationModal'
 
 const colors = [
   'linear-gradient(135deg,#0A84FF,#5E5CE6)',
@@ -33,6 +34,9 @@ function Dashboard() {
   const [selectedProject, setSelectedProject] = useState(null)
   const [isTrayOpen, setIsTrayOpen] = useState(false)
   const [showModal, setShowModal] = useState(false)
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [projectToDelete, setProjectToDelete] = useState(null)
+  const [deleting, setDeleting] = useState(false)
 
   const handleCreateSuccess = (newProject) => {
     setRecentProjects([newProject, ...recentProjects])
@@ -89,6 +93,34 @@ function Dashboard() {
 
   const openModal = () => {
     setShowModal(true)
+  }
+
+  const handleDeleteClick = (e, project) => {
+    e.stopPropagation()
+    setProjectToDelete(project)
+    setShowDeleteModal(true)
+  }
+
+  const handleConfirmDelete = async () => {
+    setDeleting(true)
+    try {
+      await api.delete(`/versioning/projects/${projectToDelete.id}/`)
+      toast.success('Proof deleted successfully')
+      setShowDeleteModal(false)
+      setProjectToDelete(null)
+      // Refresh the list
+      setRecentProjects(prev => prev.filter(p => p.id !== projectToDelete.id))
+      setStats(prev => ({ ...prev, projects: Math.max(0, prev.projects - 1) }))
+    } catch (error) {
+      toast.error('Failed to delete proof: ' + (error.response?.data?.error || error.message))
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const handleCancelDelete = () => {
+    setShowDeleteModal(false)
+    setProjectToDelete(null)
   }
 
   return (
@@ -157,15 +189,15 @@ function Dashboard() {
       </div>
 
       {/* Recent Projects */}
-      <div className="glass-card-static" style={{ padding: '28px 28px' }}>
+      <div className="glass-card-static" style={{ padding: '28px 28px', minHeight: '280px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
           <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#fff' }}>Recent Proofs</h2>
           {recentProjects.length > 0 && (
             <Link to="/proofs" style={{
               display: 'flex', alignItems: 'center', gap: 6,
-              color: '#0A84FF', textDecoration: 'none', fontSize: '0.85rem', fontWeight: 600,
+              color: '#0A84FF', textDecoration: 'none', fontSize: '0.85rem', fontWeight: 700,
             }}>
-              View all <ArrowRight size={14} />
+              <span style={{ fontWeight: 700 }}>View all</span> <ArrowRight size={14} strokeWidth={2.5} />
             </Link>
           )}
         </div>
@@ -173,7 +205,7 @@ function Dashboard() {
         {loading ? (
           <CrushLoader />
         ) : recentProjects.length > 0 ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 20 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 20, alignItems: 'start' }}>
             {recentProjects.map((project, i) => (
               <div
                 key={project.id}
@@ -258,6 +290,33 @@ function Dashboard() {
                   }}>
                     {project.asset_file_type || 'Project'}
                   </div>
+
+                  {/* Delete Button - Hover Visible */}
+                  <button
+                    onClick={(e) => handleDeleteClick(e, project)}
+                    className="proof-delete-btn"
+                    style={{
+                      position: 'absolute',
+                      top: '8px',
+                      right: '8px',
+                      padding: '6px',
+                      background: 'rgba(239, 68, 68, 0.9)',
+                      border: 'none',
+                      borderRadius: 6,
+                      color: '#fff',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      opacity: 0,
+                      transition: 'opacity 0.2s ease',
+                      zIndex: 10,
+                      backdropFilter: 'blur(4px)'
+                    }}
+                    title="Delete Proof"
+                  >
+                    <Trash2 size={16} />
+                  </button>
                 </div>
                 
                 {/* Content Area */}
@@ -317,7 +376,7 @@ function Dashboard() {
             ))}
           </div>
         ) : (
-          <div style={{ textAlign: 'center', padding: '40px 0' }}>
+          <div style={{ textAlign: 'center', height: '220px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
             <FolderOpen size={40} color="rgba(255,255,255,0.15)" style={{ margin: '0 auto 14px', display: 'block' }} />
             <p style={{ color: 'rgba(255,255,255,0.35)', marginBottom: 18 }}>No Proofs Yet</p>
             <button onClick={openModal} className="btn-primary" style={{ borderRadius: 14 }}>
@@ -331,13 +390,21 @@ function Dashboard() {
       <ProjectDetailsTray 
         isOpen={isTrayOpen} 
         onClose={closeTray} 
-        project={selectedProject} 
+        project={selectedProject}
       />
 
       <CreateProofModal
         isOpen={showModal}
         onClose={() => setShowModal(false)}
         onSuccess={handleCreateSuccess}
+      />
+
+      <DeleteConfirmationModal
+        isOpen={showDeleteModal}
+        onClose={handleCancelDelete}
+        onConfirm={handleConfirmDelete}
+        title={projectToDelete?.name || 'Untitled Proof'}
+        deleting={deleting}
       />
     </div>
   )

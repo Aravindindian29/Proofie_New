@@ -447,3 +447,12 @@ body::before {
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
+
+/* Proof card hover delete button */
+.glass-card:hover .proof-delete-btn {
+  opacity: 1 !important;
+}
+
+.proof-delete-btn:hover {
+  background: rgba(220, 38, 38, 0.95) !important;
+}

@@ -84,10 +84,10 @@ function Sidebar() {
       }}>
         <div style={{
           width: 38, height: 38, borderRadius: 11,
-          background: 'linear-gradient(135deg, #0A84FF, #5E5CE6)',
+          background: 'linear-gradient(135deg, #5E5CE6, #FF375F)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           fontWeight: 900, fontSize: 18, color: '#fff',
-          boxShadow: '0 4px 16px rgba(10,132,255,0.45)',
+          boxShadow: '0 4px 16px rgba(94,92,230,0.45)',
           flexShrink: 0,
         }}>P</div>
         {!isCollapsed && (

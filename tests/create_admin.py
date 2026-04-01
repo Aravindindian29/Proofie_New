@@ -8,9 +8,9 @@ django.setup()
 from django.contrib.auth.models import User
 
 # Create or get superuser
-username = 'proofie_admin'
+username = 'Admin'
 email = 'admin@proofie.com'
-password = 'admin123'
+password = 'Chennai@1234'
 
 try:
     user = User.objects.get(username=username)

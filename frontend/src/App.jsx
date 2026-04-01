@@ -98,6 +98,7 @@ function App() {
             <Route path="/proofs" element={<Projects />} />
             <Route path="/proofs/proof/:token" element={<Projects />} />
             <Route path="/folders" element={<Folders />} />
+            <Route path="/folders/proof/:token" element={<Folders />} />
             <Route path="/proofs/:id" element={<ProjectDetail />} />
             <Route path="/assets/:id" element={<AssetDetail />} />
             <Route path="/files/:id" element={<FileViewer />} />

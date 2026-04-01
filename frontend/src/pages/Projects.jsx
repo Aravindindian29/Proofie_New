@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react'
 import CrushLoader from '../components/CrushLoader'
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
-import { Plus, FolderOpen, Users, Calendar, Clock, Hourglass, Trash2 } from 'lucide-react'
+import { Plus, FolderOpen, Users, Calendar, Clock, Hourglass, Trash2, X, Folder } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
 import { useAuthStore } from '../stores/authStore'
 import ProjectDetailsTray from '../components/ProjectDetailsTray'
 import CreateProofModal from '../components/CreateProofModal'
+import DeleteConfirmationModal from '../components/DeleteConfirmationModal'
 
 const colors = [
   'linear-gradient(135deg,#0A84FF,#5E5CE6)',
@@ -26,14 +27,51 @@ function Projects() {
   const [isTrayOpen, setIsTrayOpen] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
   const [currentUser, setCurrentUser] = useState(null)
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [projectToDelete, setProjectToDelete] = useState(null)
+  const [deleting, setDeleting] = useState(false)
+  const [selectedFolder, setSelectedFolder] = useState(null)
   const navigate = useNavigate()
   const location = useLocation()
   const itemsPerPage = 7 // 7 projects + 1 create card = 8 total
 
-  const totalPages = Math.ceil(projects.length / itemsPerPage)
+  useEffect(() => { 
+    fetchCurrentUser()
+    fetchProjects() 
+  }, [])
+
+  // Handle folder filter from URL query parameter
+  useEffect(() => {
+    const searchParams = new URLSearchParams(location.search)
+    const folderId = searchParams.get('folder')
+    if (folderId) {
+      // Fetch folder details
+      api.get(`/versioning/folders/${folderId}/`).then(response => {
+        setSelectedFolder(response.data)
+      }).catch(() => {
+        toast.error('Failed to load folder')
+        setSelectedFolder(null)
+      })
+    } else {
+      setSelectedFolder(null)
+    }
+  }, [location.search])
+
+  // Filter projects by selected folder
+  const filteredProjects = selectedFolder
+    ? projects.filter(p => p.folder?.id === selectedFolder.id || p.folder_id === selectedFolder.id)
+    : projects
+
+  const totalPages = Math.ceil(filteredProjects.length / itemsPerPage)
   const startIndex = (currentPage - 1) * itemsPerPage
   const endIndex = startIndex + itemsPerPage
-  const paginatedProjects = projects.slice(startIndex, endIndex)
+  const paginatedProjects = filteredProjects.slice(startIndex, endIndex)
+
+  const clearFolderFilter = () => {
+    navigate('/proofs', { replace: true })
+    setSelectedFolder(null)
+    setCurrentPage(1)
+  }
 
   const handleCreateSuccess = (newProject) => {
     console.log('handleCreateSuccess called with:', newProject)
@@ -121,6 +159,40 @@ function Projects() {
     setShowModal(true)
   }
 
+  const handleDeleteClick = (e, project) => {
+    e.stopPropagation()
+    
+    // Check ownership
+    const isOwner = project.owner?.id === currentUser.id || project.owner?.username === currentUser.username
+    if (!isOwner) {
+      toast.error('You can only delete proofs you created')
+      return
+    }
+    
+    setProjectToDelete(project)
+    setShowDeleteModal(true)
+  }
+
+  const handleConfirmDelete = async () => {
+    setDeleting(true)
+    try {
+      await api.delete(`/versioning/projects/${projectToDelete.id}/`)
+      toast.success('Proof deleted successfully')
+      setShowDeleteModal(false)
+      setProjectToDelete(null)
+      fetchProjects()
+    } catch (error) {
+      toast.error('Failed to delete proof: ' + (error.response?.data?.error || error.message))
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const handleCancelDelete = () => {
+    setShowDeleteModal(false)
+    setProjectToDelete(null)
+  }
+
   return (
     <div style={{ padding: '36px 40px' }}>
       {/* Header */}
@@ -134,9 +206,50 @@ function Projects() {
         </div>
       </div>
 
+      {/* Folder Filter Indicator */}
+      {selectedFolder && (
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          marginBottom: 24,
+          padding: '12px 16px',
+          background: 'rgba(142, 68, 173, 0.15)',
+          border: '1px solid rgba(142, 68, 173, 0.3)',
+          borderRadius: 10
+        }}>
+          <Folder size={18} color="#9B59B6" />
+          <span style={{ color: '#fff', fontSize: '0.9rem', fontWeight: 600 }}>
+            Folder: {selectedFolder.name}
+          </span>
+          <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '0.85rem' }}>
+            ({filteredProjects.length} {filteredProjects.length === 1 ? 'proof' : 'proofs'})
+          </span>
+          <button
+            onClick={clearFolderFilter}
+            style={{
+              marginLeft: 'auto',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '6px 12px',
+              background: 'rgba(255,255,255,0.1)',
+              border: '1px solid rgba(255,255,255,0.2)',
+              borderRadius: 6,
+              color: '#fff',
+              fontSize: '0.8rem',
+              fontWeight: 600,
+              cursor: 'pointer'
+            }}
+          >
+            <X size={14} /> Clear Filter
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <CrushLoader text="Loading proofs..." />
-      ) : projects.length > 0 ? (
+      ) : filteredProjects.length > 0 ? (
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 20 }}>
             {/* Create New Proof Card - First in grid */}
@@ -179,55 +292,32 @@ function Projects() {
                 position: 'relative',
                 overflow: 'hidden'
               }}>
-                {/* Delete Button - Manager Only */}
-                {currentUser && (currentUser.profile?.role === 'manager' || currentUser.profile?.role === 'admin') && (
-                  <button
-                    onClick={async (e) => {
-                      e.stopPropagation()
-                      console.log('Delete clicked - Project:', project.name)
-                      console.log('Project owner:', project.owner)
-                      console.log('Current user:', currentUser)
-                      
-                      // Check ownership
-                      const isOwner = project.owner?.id === currentUser.id || project.owner?.username === currentUser.username
-                      if (!isOwner) {
-                        toast.error('You can only delete proofs you created')
-                        return
-                      }
-                      
-                      if (!confirm(`Delete proof "${project.name}"? This will delete all assets and cannot be undone.`)) return
-                      try {
-                        await api.delete(`/versioning/projects/${project.id}/`)
-                        toast.success('Proof deleted successfully')
-                        fetchProjects()
-                      } catch (error) {
-                        toast.error('Failed to delete proof: ' + (error.response?.data?.error || error.message))
-                      }
-                    }}
-                    style={{
-                      position: 'absolute',
-                      top: '8px',
-                      right: '8px',
-                      padding: '6px',
-                      background: 'rgba(239, 68, 68, 0.9)',
-                      border: 'none',
-                      borderRadius: 6,
-                      color: '#fff',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      transition: 'all 0.2s',
-                      zIndex: 10,
-                      backdropFilter: 'blur(4px)'
-                    }}
-                    onMouseEnter={e => e.currentTarget.style.background='rgba(220, 38, 38, 0.95)'}
-                    onMouseLeave={e => e.currentTarget.style.background='rgba(239, 68, 68, 0.9)'}
-                    title="Delete Proof"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                )}
+                {/* Delete Button - Hover Visible */}
+                <button
+                  onClick={(e) => handleDeleteClick(e, project)}
+                  className="proof-delete-btn"
+                  style={{
+                    position: 'absolute',
+                    top: '8px',
+                    right: '8px',
+                    padding: '6px',
+                    background: 'rgba(239, 68, 68, 0.9)',
+                    border: 'none',
+                    borderRadius: 6,
+                    color: '#fff',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    opacity: 0,
+                    transition: 'opacity 0.2s ease',
+                    zIndex: 10,
+                    backdropFilter: 'blur(4px)'
+                  }}
+                  title="Delete Proof"
+                >
+                  <Trash2 size={16} />
+                </button>
                 {project.thumbnail_url ? (
                   <img 
                     src={project.thumbnail_url} 
@@ -416,6 +506,30 @@ function Projects() {
           </div>
         )}
       </>
+      ) : selectedFolder ? (
+        <div className="glass-card-static" style={{ textAlign: 'center', padding: '80px 40px' }}>
+          <div style={{
+            width: 72, height: 72, borderRadius: 20, margin: '0 auto 20px',
+            background: 'rgba(142, 68, 173, 0.15)', border: '1px solid rgba(142, 68, 173, 0.3)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}>
+            <FolderOpen size={32} color="#9B59B6" />
+          </div>
+          <p style={{ color: 'rgba(255,255,255,0.35)', marginBottom: 8 }}>
+            No proofs in "{selectedFolder.name}" folder
+          </p>
+          <p style={{ color: 'rgba(255,255,255,0.25)', fontSize: '0.85rem', marginBottom: 20 }}>
+            This folder is empty. Create a new proof or clear the filter.
+          </p>
+          <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
+            <button onClick={clearFolderFilter} className="btn-secondary" style={{ borderRadius: 14 }}>
+              Clear Filter
+            </button>
+            <button onClick={openModal} className="btn-primary" style={{ borderRadius: 14 }}>
+              Create New Proof
+            </button>
+          </div>
+        </div>
       ) : (
         <div className="glass-card-static" style={{ textAlign: 'center', padding: '80px 40px' }}>
           <div style={{
@@ -443,6 +557,14 @@ function Projects() {
         isOpen={showModal}
         onClose={() => setShowModal(false)}
         onSuccess={handleCreateSuccess}
+      />
+
+      <DeleteConfirmationModal
+        isOpen={showDeleteModal}
+        onClose={handleCancelDelete}
+        onConfirm={handleConfirmDelete}
+        title={projectToDelete?.name || 'Untitled Proof'}
+        deleting={deleting}
       />
     </div>
   )
