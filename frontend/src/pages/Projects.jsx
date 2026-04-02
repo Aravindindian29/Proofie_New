@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import CrushLoader from '../components/CrushLoader'
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
-import { Plus, FolderOpen, Users, Calendar, Clock, Hourglass, Trash2, X, Folder } from 'lucide-react'
+import { Plus, FolderOpen, Users, Calendar, Clock, Hourglass, Trash2, X, Folder, ChevronLeft, ChevronRight } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
 import { useAuthStore } from '../stores/authStore'
@@ -49,7 +49,7 @@ function Projects() {
       api.get(`/versioning/folders/${folderId}/`).then(response => {
         setSelectedFolder(response.data)
       }).catch(() => {
-        toast.error('Failed to load folder')
+        toast.error('Failed to load folder', { id: 'projects-toast' })
         setSelectedFolder(null)
       })
     } else {
@@ -121,7 +121,7 @@ function Projects() {
       setProjects(projectsData)
     } catch (err) { 
       console.error('Failed to fetch projects:', err)
-      toast.error('Failed to fetch projects') 
+      toast.error('Failed to fetch projects', { id: 'projects-toast' }) 
     }
     finally { setLoading(false) }
   }
@@ -165,7 +165,7 @@ function Projects() {
     // Check ownership
     const isOwner = project.owner?.id === currentUser.id || project.owner?.username === currentUser.username
     if (!isOwner) {
-      toast.error('You can only delete proofs you created')
+      toast.error('You can only delete proofs you created', { id: 'projects-toast' })
       return
     }
     
@@ -177,12 +177,12 @@ function Projects() {
     setDeleting(true)
     try {
       await api.delete(`/versioning/projects/${projectToDelete.id}/`)
-      toast.success('Proof deleted successfully')
+      toast.success('Proof deleted successfully', { id: 'proof-action-toast' })
       setShowDeleteModal(false)
       setProjectToDelete(null)
       fetchProjects()
     } catch (error) {
-      toast.error('Failed to delete proof: ' + (error.response?.data?.error || error.message))
+      toast.error('Failed to delete proof: ' + (error.response?.data?.error || error.message), { id: 'proof-action-toast' })
     } finally {
       setDeleting(false)
     }
@@ -449,18 +449,20 @@ function Projects() {
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
               disabled={currentPage === 1}
               style={{
-                padding: '8px 16px',
+                width: 36,
+                height: 36,
                 borderRadius: 10,
                 background: currentPage === 1 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)',
                 border: '1px solid rgba(255,255,255,0.2)',
                 color: currentPage === 1 ? 'rgba(255,255,255,0.3)' : '#fff',
                 cursor: currentPage === 1 ? 'not-allowed' : 'pointer',
-                fontSize: '0.85rem',
-                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
                 transition: 'all 0.2s'
               }}
             >
-              Previous
+              <ChevronLeft size={20} />
             </button>
             
             <div style={{ display: 'flex', gap: 6 }}>
@@ -490,18 +492,20 @@ function Projects() {
               onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
               style={{
-                padding: '8px 16px',
+                width: 36,
+                height: 36,
                 borderRadius: 10,
                 background: currentPage === totalPages ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)',
                 border: '1px solid rgba(255,255,255,0.2)',
                 color: currentPage === totalPages ? 'rgba(255,255,255,0.3)' : '#fff',
                 cursor: currentPage === totalPages ? 'not-allowed' : 'pointer',
-                fontSize: '0.85rem',
-                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
                 transition: 'all 0.2s'
               }}
             >
-              Next
+              <ChevronRight size={20} />
             </button>
           </div>
         )}

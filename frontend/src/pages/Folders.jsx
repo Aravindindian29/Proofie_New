@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 
-import { Folder, Plus, Trash2, Edit2, X, ChevronDown, ChevronRight, FileText, Hourglass } from 'lucide-react'
+import { Folder, Plus, Trash2, Edit2, X, ChevronDown, ChevronRight, FileText, Hourglass, Search, XCircle } from 'lucide-react'
 
 import toast from 'react-hot-toast'
 
@@ -28,11 +28,15 @@ function Folders() {
 
   const [newFolderDescription, setNewFolderDescription] = useState('')
 
+  const [newFolderNameError, setNewFolderNameError] = useState('')
+
   const [editingFolder, setEditingFolder] = useState(null)
 
   const [editName, setEditName] = useState('')
 
   const [editDescription, setEditDescription] = useState('')
+
+  const [editNameError, setEditNameError] = useState('')
 
   const [expandedFolder, setExpandedFolder] = useState(null)
 
@@ -48,6 +52,17 @@ function Folders() {
 
   const [isTrayOpen, setIsTrayOpen] = useState(false)
 
+  // Add Proofs modal state
+  const [showAddProofsModal, setShowAddProofsModal] = useState(false)
+  const [allProofs, setAllProofs] = useState([])
+  const [proofsLoading, setProofsLoading] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [showProofsDropdown, setShowProofsDropdown] = useState(false)
+  const [selectedProofsToAdd, setSelectedProofsToAdd] = useState([])
+  const [addingProofs, setAddingProofs] = useState(false)
+  const [folderToDelete, setFolderToDelete] = useState(null)
+  const [showFolderDeleteModal, setShowFolderDeleteModal] = useState(false)
+
 
 
   const fetchFolders = async () => {
@@ -62,7 +77,7 @@ function Folders() {
 
     } catch (error) {
 
-      toast.error('Failed to fetch folders')
+      toast.error('Failed to fetch folders', { id: 'folders-toast' })
 
       console.error('Error fetching folders:', error)
 
@@ -90,7 +105,23 @@ function Folders() {
 
     if (!newFolderName.trim()) {
 
-      toast.error('Folder name is required')
+      setNewFolderNameError('Please enter the folder name.')
+
+      return
+
+    }
+
+
+
+    // Check for case-insensitive duplicate folder name
+
+    const folderNameLower = newFolderName.trim().toLowerCase()
+
+    const existingFolder = folders.find(folder => folder.name.toLowerCase() === folderNameLower)
+
+    if (existingFolder) {
+
+      toast.error('Folder Already Exists', { id: 'folders-toast' })
 
       return
 
@@ -108,7 +139,7 @@ function Folders() {
 
       })
 
-      toast.success('Folder created successfully')
+      toast.success('Folder created successfully', { id: 'folders-toast' })
 
       setShowCreateModal(false)
 
@@ -116,13 +147,13 @@ function Folders() {
 
       setNewFolderDescription('')
 
+      setNewFolderNameError('')
+
       fetchFolders()
 
     } catch (error) {
 
-      const errorMsg = error.response?.data?.name?.[0] || error.response?.data?.detail || 'Failed to create folder'
-
-      toast.error(errorMsg)
+      toast.error('Folder Already Exists', { id: 'folders-toast' })
 
     }
 
@@ -130,30 +161,29 @@ function Folders() {
 
 
 
-  const handleDeleteFolder = async (folderId) => {
+  const handleDeleteFolder = (folderId) => {
+    setFolderToDelete(folderId)
+    setShowFolderDeleteModal(true)
+  }
 
-    if (!confirm('Are you sure you want to delete this folder? Projects in this folder will not be deleted.')) {
-
-      return
-
-    }
-
-
-
+  const confirmDeleteFolder = async () => {
+    if (!folderToDelete) return
+    
     try {
-
-      await api.delete(`/versioning/folders/${folderId}/`)
-
-      toast.success('Folder deleted successfully')
-
+      await api.delete(`/versioning/folders/${folderToDelete}/`)
+      toast.success('Folder deleted successfully', { id: 'folders-toast' })
       fetchFolders()
-
     } catch (error) {
-
-      toast.error('Failed to delete folder')
-
+      toast.error('Failed to delete folder', { id: 'folders-toast' })
+    } finally {
+      setShowFolderDeleteModal(false)
+      setFolderToDelete(null)
     }
+  }
 
+  const cancelDeleteFolder = () => {
+    setShowFolderDeleteModal(false)
+    setFolderToDelete(null)
   }
 
 
@@ -164,7 +194,7 @@ function Folders() {
 
     if (!editName.trim()) {
 
-      toast.error('Folder name is required')
+      setEditNameError('Please enter the folder name.')
 
       return
 
@@ -182,7 +212,7 @@ function Folders() {
 
       })
 
-      toast.success('Folder updated successfully')
+      toast.success('Folder updated successfully', { id: 'folders-toast' })
 
       setEditingFolder(null)
 
@@ -190,13 +220,15 @@ function Folders() {
 
       setEditDescription('')
 
+      setEditNameError('')
+
       fetchFolders()
 
     } catch (error) {
 
       const errorMsg = error.response?.data?.name?.[0] || error.response?.data?.detail || 'Failed to update folder'
 
-      toast.error(errorMsg)
+      toast.error(errorMsg, { id: 'folders-toast' })
 
     }
 
@@ -204,14 +236,27 @@ function Folders() {
 
 
 
+  // Close Create Folder modal and clear values
+  const closeCreateModal = () => {
+    setShowCreateModal(false)
+    setNewFolderName('')
+    setNewFolderDescription('')
+    setNewFolderNameError('')
+  }
+
+  // Close Edit Folder modal and clear values
+  const closeEditModal = () => {
+    setEditingFolder(null)
+    setEditName('')
+    setEditDescription('')
+    setEditNameError('')
+  }
+
   const openEditModal = (folder) => {
-
     setEditingFolder(folder)
-
     setEditName(folder.name)
-
     setEditDescription(folder.description || '')
-
+    setEditNameError('')
   }
 
 
@@ -238,7 +283,7 @@ function Folders() {
 
         } catch (error) {
 
-          toast.error('Failed to load folder projects')
+          toast.error('Failed to load folder projects', { id: 'folders-toast' })
 
         }
 
@@ -305,7 +350,7 @@ function Folders() {
       const afterCheck = await api.get(`/versioning/projects/${projectId}/`)
       console.log('[Remove] Project after update:', afterCheck.data)
       
-      toast.success('Proof removed from folder')
+      toast.success('Proof removed from folder', { id: 'folders-toast' })
       setShowDeleteModal(false)
       setProjectToDelete(null)
       
@@ -337,7 +382,7 @@ function Folders() {
     } catch (error) {
       console.error('[Remove] Error:', error)
       console.error('[Remove] Response:', error.response?.data)
-      toast.error('Failed to remove proof: ' + (error.response?.data?.error || error.message))
+      toast.error('Failed to remove proof: ' + (error.response?.data?.error || error.message), { id: 'folders-toast' })
     } finally {
       setDeleting(false)
     }
@@ -352,6 +397,82 @@ function Folders() {
     setProjectToDelete(null)
 
   }
+
+  // Add Proofs feature functions
+  const fetchAllProofs = async () => {
+    setProofsLoading(true)
+    try {
+      const response = await api.get('/versioning/projects/')
+      const proofs = response.data.results || response.data || []
+      const currentFolderProofs = folderProjects[expandedFolder] || []
+      const currentFolderProofIds = currentFolderProofs.map(p => p.id)
+      const availableProofs = proofs.filter(p => !currentFolderProofIds.includes(p.id) && p.folder_id !== expandedFolder)
+      setAllProofs(availableProofs)
+    } catch (error) {
+      toast.error('Failed to fetch proofs', { id: 'folders-toast' })
+      console.error('Error fetching proofs:', error)
+    } finally {
+      setProofsLoading(false)
+    }
+  }
+
+  const openAddProofsModal = () => {
+    setShowAddProofsModal(true)
+    setSearchQuery('')
+    setShowProofsDropdown(false)
+    setSelectedProofsToAdd([])
+    fetchAllProofs()
+  }
+
+  const closeAddProofsModal = () => {
+    setShowAddProofsModal(false)
+    setSearchQuery('')
+    setShowProofsDropdown(false)
+    setSelectedProofsToAdd([])
+  }
+
+  const toggleProofSelection = (proof) => {
+    setSelectedProofsToAdd(prev => {
+      const isSelected = prev.some(p => p.id === proof.id)
+      if (isSelected) {
+        return prev.filter(p => p.id !== proof.id)
+      } else {
+        return [...prev, proof]
+      }
+    })
+  }
+
+  const handleAddProofsToFolder = async () => {
+    if (selectedProofsToAdd.length === 0) {
+      toast.error('Please select at least one proof', { id: 'folders-toast' })
+      return
+    }
+
+    setAddingProofs(true)
+    try {
+      await Promise.all(
+        selectedProofsToAdd.map(proof =>
+          api.patch(`/versioning/projects/${proof.id}/`, {
+            folder_id: expandedFolder
+          })
+        )
+      )
+      toast.success(`Added ${selectedProofsToAdd.length} proof${selectedProofsToAdd.length > 1 ? 's' : ''} to folder`, { id: 'folders-toast' })
+      closeAddProofsModal()
+      const response = await api.get(`/versioning/folders/${expandedFolder}/projects/`)
+      setFolderProjects(prev => ({ ...prev, [expandedFolder]: response.data }))
+      fetchFolders()
+    } catch (error) {
+      console.error('Error adding proofs:', error)
+      toast.error('Failed to add proofs to folder', { id: 'folders-toast' })
+    } finally {
+      setAddingProofs(false)
+    }
+  }
+
+  const filteredProofs = allProofs.filter(proof =>
+    proof.name.toLowerCase().includes(searchQuery.toLowerCase())
+  )
 
 
 
@@ -381,7 +502,10 @@ function Folders() {
 
         <button
 
-          onClick={() => setShowCreateModal(true)}
+          onClick={() => {
+            setShowCreateModal(true)
+            setNewFolderNameError('')
+          }}
 
           className="btn-primary"
 
@@ -652,6 +776,66 @@ function Folders() {
                   >
 
                     <Edit2 size={14} />
+
+                  </button>
+
+                  <button
+
+                    onClick={(e) => {
+
+                      e.stopPropagation()
+
+                      setExpandedFolder(folder.id)
+
+                      openAddProofsModal()
+
+                    }}
+
+                    style={{
+
+                      width: 32,
+
+                      height: 32,
+
+                      borderRadius: 8,
+
+                      background: 'rgba(255,255,255,0.08)',
+
+                      border: '1px solid rgba(255,255,255,0.1)',
+
+                      color: 'rgba(255,255,255,0.6)',
+
+                      cursor: 'pointer',
+
+                      display: 'flex',
+
+                      alignItems: 'center',
+
+                      justifyContent: 'center',
+
+                      transition: 'all 0.2s'
+
+                    }}
+
+                    onMouseEnter={(e) => {
+
+                      e.currentTarget.style.background = 'rgba(48,209,88,0.2)'
+
+                      e.currentTarget.style.color = '#30D158'
+
+                    }}
+
+                    onMouseLeave={(e) => {
+
+                      e.currentTarget.style.background = 'rgba(255,255,255,0.08)'
+
+                      e.currentTarget.style.color = 'rgba(255,255,255,0.6)'
+
+                    }}
+
+                  >
+
+                    <Plus size={14} />
 
                   </button>
 
@@ -1071,7 +1255,7 @@ function Folders() {
 
       {showCreateModal && (
 
-        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setShowCreateModal(false)}>
+        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && closeCreateModal()}>
 
           <div className="modal-box" style={{ maxWidth: '500px', minHeight: 'auto', padding: '32px' }}>
 
@@ -1081,7 +1265,7 @@ function Folders() {
 
               <button
 
-                onClick={() => setShowCreateModal(false)}
+                onClick={() => closeCreateModal()}
 
                 style={{
 
@@ -1141,21 +1325,75 @@ function Folders() {
 
                 </label>
 
-                <input
+                <div style={{ position: 'relative' }}>
 
-                  type="text"
+                  <input
 
-                  value={newFolderName}
+                    type="text"
 
-                  onChange={(e) => setNewFolderName(e.target.value)}
+                    value={newFolderName}
 
-                  className="input-field"
+                    onChange={(e) => {
 
-                  placeholder="Enter folder name"
+                      setNewFolderName(e.target.value)
 
-                  autoFocus
+                      if (newFolderNameError) setNewFolderNameError('')
 
-                />
+                    }}
+
+                    className="input-field"
+
+                    placeholder="Enter folder name"
+
+                    autoFocus
+
+                    style={newFolderNameError ? { borderColor: 'rgba(255,55,95,0.6)', boxShadow: '0 0 0 3px rgba(255,55,95,0.15)', paddingRight: '40px' } : { paddingRight: '40px' }}
+
+                  />
+
+                  {newFolderNameError && (
+
+                    <div style={{
+
+                      position: 'absolute',
+
+                      right: '12px',
+
+                      top: '50%',
+
+                      transform: 'translateY(-50%)',
+
+                      color: '#FF375F',
+
+                    }}>
+
+                      <XCircle size={18} />
+
+                    </div>
+
+                  )}
+
+                </div>
+
+                {newFolderNameError && (
+
+                  <p style={{
+
+                    color: '#FF375F',
+
+                    fontSize: '0.75rem',
+
+                    marginTop: 6,
+
+                    fontWeight: 500
+
+                  }}>
+
+                    {newFolderNameError}
+
+                  </p>
+
+                )}
 
               </div>
 
@@ -1165,7 +1403,7 @@ function Folders() {
 
                   type="button"
 
-                  onClick={() => setShowCreateModal(false)}
+                  onClick={() => closeCreateModal()}
 
                   className="btn-secondary"
 
@@ -1207,7 +1445,7 @@ function Folders() {
 
       {editingFolder && (
 
-        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setEditingFolder(null)}>
+        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && closeEditModal()}>
 
           <div className="modal-box" style={{ maxWidth: '500px', minHeight: 'auto', padding: '32px' }}>
 
@@ -1217,7 +1455,7 @@ function Folders() {
 
               <button
 
-                onClick={() => setEditingFolder(null)}
+                onClick={() => closeEditModal()}
 
                 style={{
 
@@ -1277,21 +1515,75 @@ function Folders() {
 
                 </label>
 
-                <input
+                <div style={{ position: 'relative' }}>
 
-                  type="text"
+                  <input
 
-                  value={editName}
+                    type="text"
 
-                  onChange={(e) => setEditName(e.target.value)}
+                    value={editName}
 
-                  className="input-field"
+                    onChange={(e) => {
 
-                  placeholder="Enter folder name"
+                      setEditName(e.target.value)
 
-                  autoFocus
+                      if (editNameError) setEditNameError('')
 
-                />
+                    }}
+
+                    className="input-field"
+
+                    placeholder="Enter folder name"
+
+                    autoFocus
+
+                    style={editNameError ? { borderColor: 'rgba(255,55,95,0.6)', boxShadow: '0 0 0 3px rgba(255,55,95,0.15)', paddingRight: '40px' } : { paddingRight: '40px' }}
+
+                  />
+
+                  {editNameError && (
+
+                    <div style={{
+
+                      position: 'absolute',
+
+                      right: '12px',
+
+                      top: '50%',
+
+                      transform: 'translateY(-50%)',
+
+                      color: '#FF375F',
+
+                    }}>
+
+                      <XCircle size={18} />
+
+                    </div>
+
+                  )}
+
+                </div>
+
+                {editNameError && (
+
+                  <p style={{
+
+                    color: '#FF375F',
+
+                    fontSize: '0.75rem',
+
+                    marginTop: 6,
+
+                    fontWeight: 500
+
+                  }}>
+
+                    {editNameError}
+
+                  </p>
+
+                )}
 
               </div>
 
@@ -1301,7 +1593,7 @@ function Folders() {
 
                   type="button"
 
-                  onClick={() => setEditingFolder(null)}
+                  onClick={() => closeEditModal()}
 
                   className="btn-secondary"
 
@@ -1349,6 +1641,329 @@ function Folders() {
         confirmText="Remove from Folder"
         message="Are you sure you want to remove this proof?"
       />
+
+      {/* Add Proofs Modal */}
+      {showAddProofsModal && (
+        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && closeAddProofsModal()}>
+          <div className="modal-box" style={{ maxWidth: '500px', minHeight: 'auto', padding: '32px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+              <h2 style={{ fontSize: '1.3rem', fontWeight: 700, color: '#fff' }}>Add Proofs to Folder</h2>
+              <button
+                onClick={closeAddProofsModal}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 8,
+                  background: 'rgba(255,255,255,0.08)',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  color: 'rgba(255,255,255,0.5)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Search Field with Icon */}
+            <div style={{ marginBottom: 20 }}>
+              <label style={{
+                display: 'block',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                color: 'rgba(255,255,255,0.45)',
+                marginBottom: 8,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em'
+              }}>
+                Search Proofs
+              </label>
+              <div style={{ position: 'relative' }}>
+                <button
+                  onClick={() => setShowProofsDropdown(!showProofsDropdown)}
+                  style={{
+                    position: 'absolute',
+                    left: 12,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    color: 'rgba(255,255,255,0.5)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: 4,
+                    zIndex: 2
+                  }}
+                  title="Click to show all proofs"
+                >
+                  <Search size={18} />
+                </button>
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value)
+                    setShowProofsDropdown(true)
+                  }}
+                  onClick={() => setShowProofsDropdown(true)}
+                  className="input-field"
+                  placeholder="Click search icon or type to search..."
+                  style={{ paddingLeft: 44 }}
+                />
+              </div>
+            </div>
+
+            {/* Proofs Dropdown */}
+            {showProofsDropdown && (
+              <div style={{
+                maxHeight: '250px',
+                overflowY: 'auto',
+                background: 'rgba(0,0,0,0.3)',
+                borderRadius: 12,
+                border: '1px solid rgba(255,255,255,0.1)',
+                marginBottom: 20
+              }}>
+                {proofsLoading ? (
+                  <div style={{ padding: '20px', textAlign: 'center', color: 'rgba(255,255,255,0.5)' }}>
+                    Loading proofs...
+                  </div>
+                ) : filteredProofs.length === 0 ? (
+                  <div style={{ padding: '20px', textAlign: 'center', color: 'rgba(255,255,255,0.5)' }}>
+                    No proofs available
+                  </div>
+                ) : (
+                  filteredProofs.map((proof) => (
+                    <div
+                      key={proof.id}
+                      onClick={() => toggleProofSelection(proof)}
+                      style={{
+                        padding: '12px 16px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 12,
+                        borderBottom: '1px solid rgba(255,255,255,0.05)',
+                        background: selectedProofsToAdd.some(p => p.id === proof.id)
+                          ? 'rgba(10,132,255,0.2)'
+                          : 'transparent',
+                        transition: 'background 0.2s'
+                      }}
+                      onMouseEnter={(e) => {
+                        if (!selectedProofsToAdd.some(p => p.id === proof.id)) {
+                          e.currentTarget.style.background = 'rgba(255,255,255,0.05)'
+                        }
+                      }}
+                      onMouseLeave={(e) => {
+                        if (!selectedProofsToAdd.some(p => p.id === proof.id)) {
+                          e.currentTarget.style.background = 'transparent'
+                        }
+                      }}
+                    >
+                      {/* Checkbox */}
+                      <div style={{
+                        width: 20,
+                        height: 20,
+                        borderRadius: 4,
+                        border: '2px solid',
+                        borderColor: selectedProofsToAdd.some(p => p.id === proof.id) ? '#0A84FF' : 'rgba(255,255,255,0.3)',
+                        background: selectedProofsToAdd.some(p => p.id === proof.id) ? '#0A84FF' : 'transparent',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0
+                      }}>
+                        {selectedProofsToAdd.some(p => p.id === proof.id) && (
+                          <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                            <path d="M2 6L5 9L10 3" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                          </svg>
+                        )}
+                      </div>
+
+                      {/* Proof Icon */}
+                      <div style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 8,
+                        background: 'linear-gradient(135deg, #0A84FF, #5E5CE6)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0
+                      }}>
+                        <FileText size={18} color="#fff" />
+                      </div>
+
+                      {/* Proof Info */}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <h4 style={{
+                          fontSize: '0.9rem',
+                          fontWeight: 600,
+                          color: '#fff',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          marginBottom: 2
+                        }}>
+                          {proof.name}
+                        </h4>
+                        <p style={{
+                          fontSize: '0.75rem',
+                          color: 'rgba(255,255,255,0.4)'
+                        }}>
+                          {proof.asset_file_type || 'Project'}
+                        </p>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {/* Selected Count */}
+            {selectedProofsToAdd.length > 0 && (
+              <div style={{
+                padding: '12px 16px',
+                background: 'rgba(10,132,255,0.1)',
+                borderRadius: 8,
+                marginBottom: 20,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between'
+              }}>
+                <span style={{ fontSize: '0.85rem', color: '#fff', fontWeight: 600 }}>
+                  {selectedProofsToAdd.length} proof{selectedProofsToAdd.length > 1 ? 's' : ''} selected
+                </span>
+                <button
+                  onClick={() => setSelectedProofsToAdd([])}
+                  style={{
+                    fontSize: '0.75rem',
+                    color: '#FF375F',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontWeight: 600
+                  }}
+                >
+                  Clear all
+                </button>
+              </div>
+            )}
+
+            {/* Action Buttons */}
+            <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                onClick={closeAddProofsModal}
+                className="btn-secondary"
+                style={{ borderRadius: 12 }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleAddProofsToFolder}
+                disabled={selectedProofsToAdd.length === 0 || addingProofs}
+                className="btn-primary"
+                style={{
+                  borderRadius: 12,
+                  opacity: selectedProofsToAdd.length === 0 || addingProofs ? 0.5 : 1,
+                  cursor: selectedProofsToAdd.length === 0 || addingProofs ? 'not-allowed' : 'pointer'
+                }}
+              >
+                {addingProofs ? 'Adding...' : `Add ${selectedProofsToAdd.length > 0 ? `(${selectedProofsToAdd.length})` : ''}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Folder Delete Confirmation Modal */}
+      {showFolderDeleteModal && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(0, 0, 0, 0.7)',
+            backdropFilter: 'blur(8px)',
+            zIndex: 2000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+          onClick={(e) => e.target === e.currentTarget && cancelDeleteFolder()}
+        >
+          <div
+            style={{
+              background: 'rgba(30, 30, 40, 0.95)',
+              border: '1px solid rgba(255, 255, 255, 0.1)',
+              borderRadius: '16px',
+              padding: '32px',
+              maxWidth: '400px',
+              width: '90%',
+              textAlign: 'center',
+              boxShadow: '0 20px 60px rgba(0, 0, 0, 0.5)',
+              position: 'relative',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{
+              width: 56,
+              height: 56,
+              borderRadius: '50%',
+              background: 'rgba(255,55,95,0.15)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 20px'
+            }}>
+              <Trash2 size={28} color="#FF375F" />
+            </div>
+            
+            <h2 style={{ fontSize: '1.3rem', fontWeight: 700, color: '#fff', marginBottom: 12 }}>
+              Delete Folder?
+            </h2>
+            
+            <p style={{ fontSize: '0.9rem', color: 'rgba(255,255,255,0.6)', marginBottom: 24, lineHeight: 1.5 }}>
+              Are you sure you want to delete this folder?<br />
+              <span style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.4)' }}>Projects in this folder will not be deleted.</span>
+            </p>
+            
+            <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
+              <button
+                type="button"
+                onClick={cancelDeleteFolder}
+                className="btn-secondary"
+                style={{ borderRadius: 12, padding: '10px 24px' }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteFolder}
+                style={{
+                  borderRadius: 12,
+                  padding: '10px 24px',
+                  background: '#FF375F',
+                  color: '#fff',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontWeight: 600,
+                  fontSize: '0.9rem'
+                }}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Project Details Tray */}
       <ProjectDetailsTray

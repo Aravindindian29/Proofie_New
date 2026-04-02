@@ -147,14 +147,14 @@ function CreateProofModal({ isOpen, onClose, onSuccess }) {
       onSuccess(projectWithToken)
       resetFormState()
       onClose()
-      toast.success('Proof created with assets')
+      toast.success('Proof created with assets', { id: 'proof-action-toast' })
     } catch (error) {
       const errorMessage = error.response?.data?.detail || 
                           error.response?.data?.name?.[0] || 
                           error.response?.data?.description?.[0] ||
                           error.message || 
                           'Failed to create proof'
-      toast.error(errorMessage)
+      toast.error(errorMessage, { id: 'proof-action-toast' })
     }
   }
 

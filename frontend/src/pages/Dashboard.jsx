@@ -105,14 +105,13 @@ function Dashboard() {
     setDeleting(true)
     try {
       await api.delete(`/versioning/projects/${projectToDelete.id}/`)
-      toast.success('Proof deleted successfully')
+      toast.success('Proof deleted successfully', { id: 'proof-action-toast' })
       setShowDeleteModal(false)
       setProjectToDelete(null)
-      // Refresh the list
-      setRecentProjects(prev => prev.filter(p => p.id !== projectToDelete.id))
-      setStats(prev => ({ ...prev, projects: Math.max(0, prev.projects - 1) }))
+      // Refresh the list to show next available proof
+      await fetchDashboardData()
     } catch (error) {
-      toast.error('Failed to delete proof: ' + (error.response?.data?.error || error.message))
+      toast.error('Failed to delete proof: ' + (error.response?.data?.error || error.message), { id: 'proof-action-toast' })
     } finally {
       setDeleting(false)
     }
