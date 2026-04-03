@@ -17,6 +17,13 @@ function Sidebar() {
     const saved = localStorage.getItem('sidebar-collapsed')
     return saved === 'true'
   })
+  const [isAnimating, setIsAnimating] = useState(false)
+
+  const handleToggle = () => {
+    setIsAnimating(true)
+    setIsCollapsed(!isCollapsed)
+    setTimeout(() => setIsAnimating(false), 350)
+  }
 
   useEffect(() => {
     localStorage.setItem('sidebar-collapsed', isCollapsed.toString())
@@ -28,13 +35,17 @@ function Sidebar() {
       minHeight: '100vh',
       transition: 'width 0.3s ease',
       background: 'rgba(255,255,255,0.04)',
-      backdropFilter: 'blur(20px)',
-      WebkitBackdropFilter: 'blur(20px)',
+      backdropFilter: isAnimating ? 'none' : 'blur(20px)',
+      WebkitBackdropFilter: isAnimating ? 'none' : 'blur(20px)',
       borderRight: '1px solid rgba(255,255,255,0.08)',
       display: 'flex',
       flexDirection: 'column',
       padding: '24px 12px',
       flexShrink: 0,
+      willChange: 'transform',
+      transform: 'translateZ(0)',
+      backfaceVisibility: 'hidden',
+      WebkitBackfaceVisibility: 'hidden',
     }}>
       {/* Hamburger Menu Toggle */}
       <div style={{ 
@@ -44,7 +55,7 @@ function Sidebar() {
         width: '100%'
       }}>
         <button
-          onClick={() => setIsCollapsed(!isCollapsed)}
+          onClick={handleToggle}
           style={{
             background: 'rgba(255,255,255,0.1)',
             border: '1px solid rgba(255,255,255,0.2)',

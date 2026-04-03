@@ -466,26 +466,41 @@ function Projects() {
             </button>
             
             <div style={{ display: 'flex', gap: 6 }}>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
-                <button
-                  key={page}
-                  onClick={() => setCurrentPage(page)}
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 10,
-                    background: currentPage === page ? '#FF375F' : 'rgba(255,255,255,0.1)',
-                    border: '1px solid rgba(255,255,255,0.2)',
-                    color: '#fff',
-                    cursor: 'pointer',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    transition: 'all 0.2s'
-                  }}
-                >
-                  {page}
-                </button>
-              ))}
+              {(() => {
+                // Show sliding window of 4 pages
+                // Pages 1-2: [1,2,3,4], Pages 3+: slides to always show last page when near end
+                let startPage = 1
+                if (currentPage > 2 && totalPages > 4) {
+                  startPage = Math.min(currentPage - 1, totalPages - 3)
+                }
+                const visiblePages = []
+                for (let i = 0; i < 4; i++) {
+                  const pageNum = startPage + i
+                  if (pageNum <= totalPages) {
+                    visiblePages.push(pageNum)
+                  }
+                }
+                return visiblePages.map(page => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 10,
+                      background: currentPage === page ? '#FF375F' : 'rgba(255,255,255,0.1)',
+                      border: '1px solid rgba(255,255,255,0.2)',
+                      color: '#fff',
+                      cursor: 'pointer',
+                      fontSize: '0.85rem',
+                      fontWeight: 600,
+                      transition: 'all 0.2s'
+                    }}
+                  >
+                    {page}
+                  </button>
+                ))
+              })()}
             </div>
             
             <button
